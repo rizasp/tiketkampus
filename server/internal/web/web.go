@@ -38,6 +38,7 @@ type App struct {
 	Log          *slog.Logger
 	WebDir       string // bila tidak kosong, disajikan di /app/
 	SecureCookie bool   // true di produksi (HTTPS)
+	BehindProxy  bool   // alamat klien dibaca dari X-Forwarded-For
 }
 
 // PaymentStore mencatat kabar pembayaran, sekali untuk setiap ID.

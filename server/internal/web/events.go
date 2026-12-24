@@ -214,6 +214,10 @@ func decodeMergePatch(w http.ResponseWriter, r *http.Request,
 	if !decodeJSON(w, r, &raw, "application/merge-patch+json") {
 		return false
 	}
+	if len(raw) == 0 {
+		writeProblem(w, r, pBadRequest, "Tidak ada field yang diubah.")
+		return false
+	}
 	// Field yang tidak dikenal tetap 400, seperti di decodeJSON.
 	b, _ := json.Marshal(raw)
 	dec := json.NewDecoder(bytes.NewReader(b))

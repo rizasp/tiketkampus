@@ -45,14 +45,17 @@ func (r *PostgresRepository) Place(ctx context.Context, userID int,
 		}
 	}
 	o, err := r.place(ctx, userID, in, key, hash, now)
+	if err != nil && key != "" {
+		// Mungkin request kembar yang berjalan bersamaan sudah lebih
+		// dulu tersimpan, bahkan mengambil tiket terakhir. Transaksi kita
+		// dibatalkan seluruhnya; kembalikan pesanan pemenangnya.
+		twin, err := r.byKey(ctx, userID, key, hash)
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return twin, err
+		}
+	}
 	var pgErr *pgconn.PgError
 	switch {
-	case errors.As(err, &pgErr) &&
-		pgErr.ConstraintName == "orders_idempotency_key_unique":
-		// Request kembar yang berjalan bersamaan sudah lebih dulu
-		// tersimpan; transaksi kita dibatalkan seluruhnya, termasuk
-		// pengurangan kuota. Kembalikan pesanan pemenangnya.
-		return r.byKey(ctx, userID, key, hash)
 	case errors.As(err, &pgErr) &&
 		pgErr.ConstraintName == "ticket_types_check":
 		// Lapis kedua: CHECK sold <= quota menolak penjualan berlebih

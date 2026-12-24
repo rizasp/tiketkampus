@@ -5,6 +5,7 @@ x-app: &app
   env_file: .env
   environment:
     TIKET_ENV: production
+    TIKET_BEHIND_PROXY: "1" # port 8080 hanya terbuka untuk Caddy
     TIKET_DATABASE_URL: >-
       postgres://tiket:${DB_PASSWORD:?isi di .env}@db/tiketkampus
     TIKET_AMQP_URL: amqp://tiket:${AMQP_PASSWORD:?isi di .env}@rabbitmq/

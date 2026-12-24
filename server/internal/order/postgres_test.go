@@ -252,3 +252,31 @@ func TestByUserPages(t *testing.T) {
 		t.Errorf("pesanan lintas halaman = %v", got)
 	}
 }
+
+// TestTwinTakesLast: dua request kembar berebut tiket terakhir. Keduanya
+// harus mendapat pesanan yang sama, bukan satu di antaranya "habis".
+func TestTwinTakesLast(t *testing.T) {
+	svc, pool := setup(t)
+	ctx := context.Background()
+	in := order.PlaceInput{TicketTypeID: 4, Quantity: 2}
+	for i := range 10 {
+		pool.Exec(ctx, `UPDATE ticket_types SET sold = quota - 2
+			WHERE id = 4`)
+		pool.Exec(ctx, "DELETE FROM orders")
+		var ids [2]int
+		var wg sync.WaitGroup
+		for j := range ids {
+			wg.Go(func() {
+				o, err := svc.Place(ctx, rina, in, fmt.Sprint("k", i))
+				if err != nil {
+					t.Error(err)
+				}
+				ids[j] = o.ID
+			})
+		}
+		wg.Wait()
+		if ids[0] != ids[1] {
+			t.Errorf("pesanan %v, seharusnya sama", ids)
+		}
+	}
+}

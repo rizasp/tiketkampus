@@ -159,6 +159,7 @@ func run() error {
 		Log:          log,
 		WebDir:       cfg.WebDir,
 		SecureCookie: cfg.Env == "production",
+		BehindProxy:  cfg.BehindProxy,
 	}
 	app.Dashboard = graph.NewHandler(dashboard.NewRepository(pool),
 		cfg.Env == "production", log)

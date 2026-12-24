@@ -33,6 +33,7 @@ type Config struct {
 	CORSOrigins     []string       // mis. http://localhost:5173
 	BaseURL         string         // alamat publik, tanpa / di akhir
 	RateLimit       float64        // perubahan data per detik, per orang
+	BehindProxy     bool           // hanya bila semua request lewat proxy kita
 }
 
 // Assistant mengatur model bahasa dan model embedding. Keduanya boleh
@@ -137,6 +138,7 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil || c.RateLimit <= 0 {
 		return c, fmt.Errorf("TIKET_RATE_LIMIT: per detik, mis. 2")
 	}
+	c.BehindProxy = getenv("TIKET_BEHIND_PROXY") == "1"
 	c.AMQPURL = getenv("TIKET_AMQP_URL")
 	c.Mail = eticket.Mailer{
 		Addr:     getenv("TIKET_SMTP_ADDR"),

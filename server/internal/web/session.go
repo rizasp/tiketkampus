@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"tiketkampus/internal/auth"
 )
@@ -140,7 +141,7 @@ func (a *App) apiLogin(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in, "") {
 		return
 	}
-	ip := clientIP(r)
+	ip := a.clientIP(r)
 	token, u, err := a.Auth.Login(r.Context(), in.Email, in.Password, ip)
 	switch {
 	case errors.Is(err, auth.ErrInvalidCredentials):
@@ -184,11 +185,15 @@ func (a *App) apiMe(w http.ResponseWriter, r *http.Request, u auth.User) {
 	writeJSON(w, http.StatusOK, u)
 }
 
-// clientIP mengambil alamat IP lawan bicara TCP. Di belakang reverse
-// proxy, alamat ini milik proxy; alamat klien asli harus dibaca dari
-// header X-Forwarded-For yang ditulis proxy tepercaya (Bab 25), bukan
-// dari header kiriman klien yang dapat dipalsukan.
-func clientIP(r *http.Request) string {
+// clientIP mengembalikan alamat klien. Tanpa proxy, itu lawan bicara
+// TCP-nya. Di belakang proxy, lawan bicaranya selalu proxy, dan alamat
+// klien ada di X-Forwarded-For. Hanya isian terakhir yang dipercaya:
+// itulah yang ditulis proxy kita, sisanya dapat dikarang pengirim.
+func (a *App) clientIP(r *http.Request) string {
+	if v := r.Header.Values("X-Forwarded-For"); a.BehindProxy && len(v) > 0 {
+		all := strings.Split(v[len(v)-1], ",")
+		return strings.TrimSpace(all[len(all)-1])
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr

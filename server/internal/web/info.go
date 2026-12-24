@@ -42,6 +42,10 @@ func (a *App) apiPutInfo(w http.ResponseWriter, r *http.Request,
 	if !decodeJSON(w, r, &in, "") {
 		return
 	}
+	if in.Items == nil { // lupa mengirim bukan berarti hapus semua
+		writeValidation(w, r, map[string]string{"items": "wajib diisi"})
+		return
+	}
 	e, err := a.Events.SetInfo(r.Context(), e.ID, version, in.Items)
 	if err != nil {
 		a.updateError(w, r, err)

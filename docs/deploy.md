@@ -34,6 +34,10 @@ dapat dipakai kode versi sebelumnya (job `skema`).
    `DEPLOY_KNOWN_HOSTS` (dari `ssh-keyscan`, dicocokkan di server).
    Wajibkan persetujuan untuk `produksi`.
 
+Aplikasi berjalan di belakang Caddy, jadi `compose.yaml` mengisi
+`TIKET_BEHIND_PROXY=1`. Jangan mengisinya bila port 8080 terbuka untuk
+umum: siapa pun lalu dapat mengarang alamatnya sendiri.
+
 Anggota grup `docker` setara dengan root. Kunci itu dibatasi pada satu
 perintah, dan `pasang.sh` hanya menerima digest.
 
