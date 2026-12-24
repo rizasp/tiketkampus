@@ -41,6 +41,9 @@ var (
 // sebagai ErrTooManyAttempts.
 type Locked struct{ Wait time.Duration }
 
+// ErrBusy: terlalu banyak orang masuk bersamaan. Bukan salah pengirim.
+var ErrBusy = errors.New("antrean login penuh")
+
 func (Locked) Error() string        { return ErrTooManyAttempts.Error() }
 func (Locked) Is(target error) bool { return target == ErrTooManyAttempts }
 

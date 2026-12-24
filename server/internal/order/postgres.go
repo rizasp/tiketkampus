@@ -67,46 +67,47 @@ func (r *PostgresRepository) Place(ctx context.Context, userID int,
 	return o, nil
 }
 
+// place mengunci sesedikit dan sesingkat mungkin. Baris jenis tiket
+// diperebutkan semua pembeli, jadi baru disentuh di langkah terakhir,
+// dan kuncinya hanya dipegang selama commit (Subbab 21.8).
 func (r *PostgresRepository) place(ctx context.Context, userID int,
 	in PlaceInput, key string, hash []byte, now time.Time) (Order, error) {
 	o := Order{TicketTypeID: in.TicketTypeID, Quantity: in.Quantity}
 	err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
-		// 1. Kunci baris jenis tiket. Transaksi lain yang memesan
-		//    jenis yang sama menunggu di sini sampai kita selesai.
+		// 1. Kunci pembelinya, lalu hitung tiket yang sudah dipegangnya:
+		//    dua pesanan bersamaan dari satu orang tetap bergantian,
+		//    sedangkan orang lain tidak perlu menunggu.
 		var left, held int
 		var expires time.Time
-		err := tx.QueryRow(ctx, `SELECT t.price, t.quota - t.sold,
-			t.name, e.id, e.title, e.venue, e.starts_at
+		b := &pgx.Batch{} // dua pernyataan, satu perjalanan
+		b.Queue(`SELECT FROM users WHERE id = $1 FOR NO KEY UPDATE`,
+			userID)
+		b.Queue(`SELECT t.price, t.quota - t.sold, t.name, e.id, e.title,
+			e.venue, e.starts_at, (SELECT coalesce(sum(quantity), 0)
+				FROM orders WHERE user_id = $2 AND ticket_type_id = t.id
+				AND status IN ('pending', 'paid'))
 			FROM ticket_types t JOIN events e ON e.id = t.event_id
-			WHERE t.id = $1 FOR UPDATE OF t`, in.TicketTypeID).
-			Scan(&o.UnitPrice, &left, &o.TicketType, &o.Event.ID,
-				&o.Event.Title, &o.Event.Venue, &o.Event.StartsAt)
+			WHERE t.id = $1`, in.TicketTypeID, userID).
+			QueryRow(func(row pgx.Row) error {
+				return row.Scan(&o.UnitPrice, &left, &o.TicketType,
+					&o.Event.ID, &o.Event.Title, &o.Event.Venue,
+					&o.Event.StartsAt, &held)
+			})
+		err := tx.SendBatch(ctx, b).Close()
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 			return ErrTicketTypeNotFound
 		case err != nil:
 			return err
 		}
-		// Dihitung sesudah kunci didapat: dua pesanan bersamaan dari
-		// orang yang sama tidak dapat sama-sama lolos.
-		err = tx.QueryRow(ctx, `SELECT coalesce(sum(quantity), 0)
-			FROM orders WHERE user_id = $1 AND ticket_type_id = $2
-			AND status IN ('pending', 'paid')`, userID, in.TicketTypeID).
-			Scan(&held)
-		if err != nil {
-			return err
-		}
+		// Sisa kuota ini dibaca tanpa kunci. Bila sudah habis, pembeli
+		// langsung dijawab tanpa ikut antre.
 		if err := sellable(o.Event.StartsAt, now, left, held,
 			in.Quantity); err != nil {
 			return err
 		}
 
-		// 2. Kurangi kuota dan catat pesanan.
-		_, err = tx.Exec(ctx, `UPDATE ticket_types SET sold = sold + $2
-			WHERE id = $1`, in.TicketTypeID, in.Quantity)
-		if err != nil {
-			return err
-		}
+		// 2. Catat pesanannya.
 		err = tx.QueryRow(ctx, `INSERT INTO orders (user_id,
 			ticket_type_id, quantity, unit_price, idempotency_key,
 			request_hash, expires_at)
@@ -121,11 +122,22 @@ func (r *PostgresRepository) place(ctx context.Context, userID int,
 			o.Tickets = []string{}
 			o.Deadline = Deadline{ExpiresAt: expires,
 				ExpiresIn: int(Window.Seconds()), CanExtend: true}
-			return nil
+		} else { // tiket gratis tidak menunggu pembayaran
+			o.Status = "paid"
+			o.Tickets, err = settle(ctx, tx, o.ID, o.Quantity)
+			if err != nil {
+				return err
+			}
 		}
-		// Tiket gratis tidak menunggu pembayaran.
-		o.Status = "paid"
-		o.Tickets, err = settle(ctx, tx, o.ID, o.Quantity)
+
+		// 3. Ambil kursinya. Syaratnya diperiksa PostgreSQL sesudah
+		//    kunci didapat, jadi angka di langkah 1 boleh sudah usang.
+		tag, err := tx.Exec(ctx, `UPDATE ticket_types
+			SET sold = sold + $2 WHERE id = $1 AND quota - sold >= $2`,
+			in.TicketTypeID, in.Quantity)
+		if err == nil && tag.RowsAffected() == 0 {
+			return ErrSoldOut // langkah 2 ikut dibatalkan
+		}
 		return err
 	})
 	o.Total = o.UnitPrice * o.Quantity

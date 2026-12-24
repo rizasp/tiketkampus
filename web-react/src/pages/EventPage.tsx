@@ -45,7 +45,6 @@ function EventDetail({ id }: { id: number }) {
           <Poster event={event} alt={t.event.poster(event.title)} />
           <h2>{t.event.about}</h2>
           <p>{event.description}</p>
-          <PracticalInfo eventId={id} />
         </article>
         <section className="panel" aria-labelledby="order-title">
           <h2 id="order-title">{t.event.order}</h2>
@@ -55,6 +54,8 @@ function EventDetail({ id }: { id: number }) {
               ? <Failure error={tickets.error} onRetry={tickets.refetch} />
               : <Loading />}
         </section>
+        {/* Datang belakangan, jadi di bawah: tidak menggeser yang lain. */}
+        <PracticalInfo eventId={id} />
       </div>
     </>
   );
@@ -67,14 +68,14 @@ function PracticalInfo({ eventId }: { eventId: number }) {
   const { data: info } = useQuery(eventInfoQuery(eventId));
   if (!info?.length) return null;
   return (
-    <>
-      <h2>{t.event.info}</h2>
+    <section aria-labelledby="info-title">
+      <h2 id="info-title">{t.event.info}</h2>
       <dl className="info">
         {info.map(({ question, answer }) => (
           <div key={question}><dt>{question}</dt><dd>{answer}</dd></div>
         ))}
       </dl>
-    </>
+    </section>
   );
 }
 

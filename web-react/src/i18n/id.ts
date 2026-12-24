@@ -148,6 +148,7 @@ export const id = {
     "not-cancellable": "Pesanan ini tidak dapat dibatalkan lagi.",
     "not-payable": "Pesanan ini tidak lagi menunggu pembayaran.",
     "not-extendable": "Batas waktunya tidak dapat ditambah lagi.",
+    busy: "Banyak yang masuk bersamaan. Tunggu sebentar, lalu ulangi.",
     unavailable: "Layanan ini sedang tidak tersedia.",
     unauthenticated: "Sesi sudah berakhir. Silakan masuk lagi.",
     "rate-limited": "Terlalu banyak percobaan. Tunggu sebentar.",

@@ -148,6 +148,7 @@ export const en: Messages = {
     "not-cancellable": "This order can no longer be cancelled.",
     "not-payable": "This order is no longer awaiting payment.",
     "not-extendable": "The deadline cannot be extended again.",
+    busy: "Many people are signing in. Wait a moment, then try again.",
     unavailable: "This service is not available right now.",
     unauthenticated: "Your session has ended. Please sign in again.",
     "rate-limited": "Too many attempts. Wait a moment.",

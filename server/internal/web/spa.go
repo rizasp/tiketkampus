@@ -2,7 +2,10 @@ package web
 
 import (
 	"io/fs"
+	"mime"
 	"net/http"
+	"path"
+	"strconv"
 	"strings"
 )
 
@@ -30,7 +33,7 @@ func spa(dist fs.FS) http.Handler {
 		}
 		w.Header().Set("Cache-Control",
 			"public, max-age=31536000, immutable")
-		files.ServeHTTP(w, r)
+		serveCompressed(w, r, dist, name)
 	})
 	mux.Handle("GET /posters/", files)
 
@@ -66,6 +69,45 @@ func spa(dist fs.FS) http.Handler {
 	}
 	mux.HandleFunc("GET /", shell(http.StatusNotFound))
 	return mux
+}
+
+// serveCompressed memilih bentuk terkompresi yang dibuat saat build
+// (precompress di vite.config.ts) bila browser menerimanya.
+func serveCompressed(w http.ResponseWriter, r *http.Request, dist fs.FS,
+	name string) {
+	h := w.Header()
+	h.Add("Vary", "Accept-Encoding")
+	for _, e := range []struct{ encoding, ext string }{
+		{"br", ".br"}, {"gzip", ".gz"},
+	} {
+		if !accepts(r, e.encoding) {
+			continue
+		}
+		if _, err := fs.Stat(dist, name+e.ext); err != nil {
+			continue
+		}
+		h.Set("Content-Encoding", e.encoding)
+		h.Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
+		name += e.ext
+		break
+	}
+	http.ServeFileFS(w, r, dist, name)
+}
+
+// accepts membaca Accept-Encoding: "gzip, br;q=0" berarti br ditolak.
+func accepts(r *http.Request, encoding string) bool {
+	for _, v := range r.Header.Values("Accept-Encoding") {
+		for part := range strings.SplitSeq(v, ",") {
+			name, q, _ := strings.Cut(part, ";")
+			if strings.TrimSpace(name) != encoding {
+				continue
+			}
+			q = strings.TrimPrefix(strings.TrimSpace(q), "q=")
+			weight, err := strconv.ParseFloat(q, 64)
+			return err != nil || weight > 0
+		}
+	}
+	return false
 }
 
 // oldEventPage meneruskan alamat Bab 5 sampai 11, yang mungkin sudah

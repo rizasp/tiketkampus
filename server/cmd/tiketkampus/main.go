@@ -1,4 +1,4 @@
-// TiketKampus — langkah 15 (Bab 20): privasi.
+// TiketKampus — langkah 16 (Bab 21): kinerja.
 //
 //	tiketkampus           menjalankan migrasi lalu server
 //	tiketkampus worker    mengerjakan antrean: e-tiket, war tiket, dll.
@@ -35,6 +35,7 @@ import (
 	"tiketkampus/internal/config"
 	"tiketkampus/internal/dashboard"
 	"tiketkampus/internal/db"
+	"tiketkampus/internal/debug"
 	"tiketkampus/internal/event"
 	"tiketkampus/internal/graph"
 	"tiketkampus/internal/order"
@@ -164,6 +165,13 @@ func run() error {
 	defer func() { stop(); background.Wait() }() // sebelum pool ditutup
 	background.Go(func() { hub.Run(ctx) })
 	background.Go(func() { stock.Listen(ctx, pool, hub) })
+	if cfg.DebugAddr != "" { // pprof, hanya untuk mesin ini (Subbab 21.7)
+		l, err := debug.Listen(cfg.DebugAddr)
+		if err != nil {
+			return err
+		}
+		background.Go(func() { debug.Serve(ctx, l, log) })
+	}
 
 	// Perakitan lapisan: repository → service → handler.
 	app := &web.App{

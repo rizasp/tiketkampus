@@ -1,4 +1,12 @@
 {$SITE} {
+	# assets/ sudah terkompresi sejak build. Aliran stok sengaja tidak ikut:
+	# setiap koneksi yang dikompresi memakai memori selama ia terbuka.
+	encode zstd gzip {
+		match {
+			header Content-Type text/html*
+			header Content-Type application/json*
+		}
+	}
 	reverse_proxy app:8080 {
 		# Selama app diganti, request menunggu, bukan gagal.
 		lb_try_duration 20s

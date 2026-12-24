@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"tiketkampus/internal/order"
 )
@@ -43,6 +44,7 @@ func TestHub(t *testing.T) {
 				t.Fatalf("keadaan pertama = %d", got)
 			}
 		}
+		time.Sleep(Pace)
 		queries.Store(0)
 		left.Store(4)
 		h.Changed(7)
@@ -55,12 +57,14 @@ func TestHub(t *testing.T) {
 		// Penonton yang lambat hanya mendapat keadaan terbaru.
 		left.Store(3)
 		h.Changed(7)
+		time.Sleep(Pace)
 		synctest.Wait()
 		if got := (<-watchers[0].C)[0].Left; got != 3 {
 			t.Errorf("penonton lambat melihat %d, seharusnya 3", got)
 		}
 		// Kabar tanpa perubahan isi tidak diteruskan.
 		h.Changed(7)
+		time.Sleep(Pace)
 		synctest.Wait()
 		if len(watchers[0].C) != 0 {
 			t.Error("keadaan yang sama dikirim dua kali")
@@ -77,6 +81,34 @@ func TestHub(t *testing.T) {
 		}
 		if _, err := h.Watch(7); err != ErrFull {
 			t.Errorf("Watch setelah Close: %v", err)
+		}
+	})
+}
+
+// TestPace: berapa pun pesanan yang masuk dalam satu detik, stoknya
+// dibaca dan disiarkan paling banyak tiga kali.
+func TestPace(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var left, queries atomic.Int64
+		h := newTestHub(ctx, &left, &queries)
+		w, err := h.Watch(7)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 500 { // satu pesanan setiap 2 milidetik
+			left.Add(-1)
+			h.Changed(7)
+			time.Sleep(2 * time.Millisecond)
+		}
+		if n := queries.Load(); n > 3 {
+			t.Errorf("%d kali dibaca dalam satu detik", n)
+		}
+		// Keadaan terakhir tidak pernah tertinggal.
+		time.Sleep(Pace)
+		if got := (<-w.C)[0].Left; got != -500 {
+			t.Errorf("penonton melihat %d", got)
 		}
 	})
 }

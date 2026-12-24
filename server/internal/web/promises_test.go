@@ -139,6 +139,10 @@ var special = []string{
 	"POST /api/v1/sessions 429",
 	"POST /api/v1/payments/webhook 400",
 	"POST /api/v1/graphql 400",
+	"POST /api/v1/users 503", // TestBusy
+	"POST /api/v1/users/me/export 503",
+	"POST /api/v1/users/me/erasure 503",
+	"POST /api/v1/sessions 503",
 }
 
 // TestRemainingPromises memuat janji yang ditemukan TestMain belum

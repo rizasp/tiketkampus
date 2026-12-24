@@ -1,6 +1,6 @@
 // Keranjang: hanya niat pengguna. Nama, harga, dan sisa kuota selalu
 // diambil dari server.
-import * as z from "zod";
+import * as z from "zod/mini";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -11,9 +11,9 @@ z.config({ jitless: true });
 export const MAX_PER_ORDER = 4;
 
 const itemSchema = z.object({
-  eventId: z.int().positive(),
-  ticketTypeId: z.int().positive(),
-  quantity: z.int().min(1).max(MAX_PER_ORDER),
+  eventId: z.int().check(z.positive()),
+  ticketTypeId: z.int().check(z.positive()),
+  quantity: z.int().check(z.minimum(1), z.maximum(MAX_PER_ORDER)),
   key: z.uuid(), // Idempotency-Key pesanan ini
 });
 const savedSchema = z.object({ items: z.array(itemSchema) });

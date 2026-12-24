@@ -1,0 +1,23 @@
+# Tambahan untuk uji beban di satu komputer. Dari folder deploy/:
+#   docker compose -f compose.yaml -f ../uji-beban/compose.yaml up -d
+# Setiap layanan mendapat core sendiri, supaya pembuat beban (core 3)
+# tidak merebut CPU server yang sedang diukur.
+x-app: &app
+  logging: { driver: local }
+services:
+  app:
+    <<: *app
+    cpuset: "0,1"
+    ulimits: { nofile: 20000 }
+    environment:
+      TIKET_RATE_LIMIT: 100 # semua pembeli datang dari satu alamat
+      TIKET_DEBUG_ADDR: 127.0.0.1:6060
+  worker: { <<: *app, cpuset: "0,1" }
+  migrate: *app
+  proxy:
+    cpuset: "0,1"
+    environment: { SITE: ":80" }
+  rabbitmq: { cpuset: "3" }
+  db:
+    cpuset: "2"
+    command: -c shared_preload_libraries=pg_stat_statements

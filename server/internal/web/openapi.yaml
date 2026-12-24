@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: API TiketKampus
-  version: 1.6.0
+  version: 1.7.0
   summary: Pemesanan tiket acara kampus.
   description: |
     API JSON untuk aplikasi web dan seluler TiketKampus.
@@ -341,6 +341,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/Validation' }
         '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Busy' }
 
   /api/v1/users/me:
     get:
@@ -453,6 +454,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/Validation' }
         '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Busy' }
 
   /api/v1/users/me/erasure:
     post:
@@ -484,6 +486,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/Validation' }
         '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Busy' }
 
   /api/v1/sessions:
     post:
@@ -511,6 +514,7 @@ paths:
         '413': { $ref: '#/components/responses/TooLarge' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Busy' }
 
   /api/v1/sessions/current:
     delete:
@@ -1464,6 +1468,17 @@ components:
       description: Terlalu banyak request (.../rate-limited).
       headers:
         Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Busy:
+      description: >
+        Terlalu banyak orang masuk bersamaan (.../busy). Ulangi setelah
+        jeda di Retry-After.
+      headers:
+        Retry-After:
+          description: Lama menunggu dalam detik.
+          schema: { type: integer }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }

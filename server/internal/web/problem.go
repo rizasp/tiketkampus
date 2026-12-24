@@ -64,6 +64,7 @@ var (
 		"Terjadi kesalahan di server"}
 	pUnavailable = ProblemType{"unavailable", 503,
 		"Layanan belum tersedia"}
+	pBusy = ProblemType{"busy", 503, "Server sedang ramai"}
 )
 
 // FieldError menunjuk satu masukan yang salah: Pointer (JSON Pointer,

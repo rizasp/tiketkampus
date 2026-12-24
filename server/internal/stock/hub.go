@@ -7,12 +7,18 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
+	"time"
 
 	"tiketkampus/internal/order"
 )
 
 // MaxWatchers membatasi koneksi terbuka per salinan server.
 const MaxWatchers = 10_000
+
+// Pace adalah jeda antara dua siaran. Mata tidak dapat mengikuti angka
+// yang berganti ratusan kali per detik, sedangkan server membayarnya
+// untuk setiap penonton (Subbab 21.10).
+const Pace = 500 * time.Millisecond
 
 var ErrFull = errors.New("terlalu banyak penonton")
 
@@ -112,8 +118,9 @@ func (h *Hub) markLocked(eventID int) {
 	}
 }
 
-// Run membaca acara yang berubah satu per satu sampai ctx selesai.
-// Kabar yang datang selama query berjalan digabung ke query berikutnya.
+// Run membaca acara yang berubah sampai ctx selesai. Setelah satu
+// putaran ia beristirahat selama Pace; semua kabar yang datang selama
+// itu digabung ke putaran berikutnya.
 func (h *Hub) Run(ctx context.Context) {
 	for {
 		select {
@@ -121,7 +128,7 @@ func (h *Hub) Run(ctx context.Context) {
 			return
 		case <-h.wake:
 		}
-		for id, ok := h.next(); ok; id, ok = h.next() {
+		for id := range h.take() {
 			types, err := h.load(ctx, id)
 			if err != nil {
 				h.log.Error("membaca sisa kuota", "event", id, "err", err)
@@ -129,17 +136,21 @@ func (h *Hub) Run(ctx context.Context) {
 			}
 			h.send(id, types)
 		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(Pace):
+		}
 	}
 }
 
-func (h *Hub) next() (int, bool) {
+// take mengambil semua acara yang ditandai sejauh ini.
+func (h *Hub) take() map[int]struct{} {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for id := range h.dirty {
-		delete(h.dirty, id)
-		return id, true
-	}
-	return 0, false
+	dirty := h.dirty
+	h.dirty = map[int]struct{}{}
+	return dirty
 }
 
 // send tidak pernah menunggu penonton yang lambat: keadaan lama yang

@@ -1,4 +1,7 @@
 import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { brotliCompressSync, gzipSync } from "node:zlib";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
@@ -29,10 +32,36 @@ function serviceWorker(): Plugin {
   };
 }
 
+// Menyimpan setiap berkas di assets/ dalam bentuk terkompresi juga.
+// Isinya tidak pernah berubah, jadi cukup dikompresi satu kali di sini
+// sekuat-kuatnya, bukan untuk setiap pengunjung. Build gagal bila yang
+// harus diunduh melewati anggaran di docs/kinerja.md.
+const BUDGET = 130_000; // byte JavaScript dan CSS, sesudah Brotli
+
+function precompress(): Plugin {
+  return {
+    name: "precompress",
+    apply: "build",
+    writeBundle({ dir = "dist" }, bundle) {
+      let total = 0;
+      for (const name of Object.keys(bundle)) {
+        if (!/^assets\/.+\.(js|css)$/.test(name)) continue;
+        const body = readFileSync(join(dir, name));
+        const small = brotliCompressSync(body);
+        total += small.length;
+        writeFileSync(join(dir, `${name}.br`), small);
+        writeFileSync(join(dir, `${name}.gz`),
+          gzipSync(body, { level: 9 }));
+      }
+      if (total > BUDGET) this.error(`${total} byte, batasnya ${BUDGET}`);
+    },
+  };
+}
+
 export default defineConfig({
   base: BASE,
   publicDir: "../web/public", // poster yang sama dengan Bab 4
-  plugins: [react(), serviceWorker()],
+  plugins: [react(), serviceWorker(), precompress()],
   build: {
     rolldownOptions: {
       input: { main: "index.html", sw: "sw/sw.ts" },

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -175,6 +176,25 @@ func TestLoginCanceledWhileWaiting(t *testing.T) {
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("err = %v, seharusnya menyerah saat ctx habis", err)
 	}
+}
+
+// TestLoginBusy: yang kebagian giliran terlalu lama ditolak, tidak
+// dibiarkan menunggu sampai koneksinya putus.
+func TestLoginBusy(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		repo := NewMemoryRepository()
+		s := NewService(repo, time.Now)
+		for range cap(s.hashing) {
+			s.hashing <- struct{}{}
+		}
+		start := time.Now()
+		_, err := s.Login(ctx(), Attempt{Email: "rina@mhs.example",
+			Password: "kuda baterai staples benar", IP: ip})
+		if waited := time.Since(start); !errors.Is(err, ErrBusy) ||
+			waited != HashWait {
+			t.Errorf("err = %v sesudah %v", err, waited)
+		}
+	})
 }
 
 func TestCheckPasswordRejectsBadParams(t *testing.T) {

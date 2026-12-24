@@ -37,6 +37,7 @@ type Config struct {
 	PrivacyContact  string         // alamat email untuk hak subjek data
 	AppDBPassword   string         // kata sandi peran tiket_app (migrate)
 	BehindProxy     bool           // hanya bila semua request lewat proxy kita
+	DebugAddr       string         // pprof, mis. 127.0.0.1:6060; kosong = mati
 }
 
 // Assistant mengatur model bahasa dan model embedding. Keduanya boleh
@@ -149,6 +150,7 @@ func Load(getenv func(string) string) (Config, error) {
 	c.PrivacyContact = cmp.Or(getenv("TIKET_PRIVACY_CONTACT"),
 		"privasi@kampus.example")
 	c.BehindProxy = getenv("TIKET_BEHIND_PROXY") == "1"
+	c.DebugAddr = getenv("TIKET_DEBUG_ADDR")
 	c.AMQPURL = getenv("TIKET_AMQP_URL")
 	c.Mail = eticket.Mailer{
 		Addr:     getenv("TIKET_SMTP_ADDR"),

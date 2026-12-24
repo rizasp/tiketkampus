@@ -982,6 +982,17 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Terlalu banyak orang masuk bersamaan (.../busy). Ulangi setelah jeda di Retry-After. */
+        Busy: {
+            headers: {
+                /** @description Lama menunggu dalam detik. */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Fiturnya belum dikonfigurasi atau sedang penuh (.../unavailable). */
         Unavailable: {
             headers: {
@@ -1365,6 +1376,7 @@ export interface operations {
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Validation"];
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["Busy"];
         };
     };
     getMe: {
@@ -1501,6 +1513,7 @@ export interface operations {
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Validation"];
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["Busy"];
         };
     };
     eraseMyAccount: {
@@ -1533,6 +1546,7 @@ export interface operations {
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Validation"];
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["Busy"];
         };
     };
     login: {
@@ -1565,6 +1579,7 @@ export interface operations {
             413: components["responses"]["TooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["Busy"];
         };
     };
     logout: {

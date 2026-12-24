@@ -18,6 +18,8 @@ const (
 	AbsoluteTimeout = 7 * 24 * time.Hour
 	// DeviceLifetime: selama ini sebuah browser tetap dikenal.
 	DeviceLifetime = 180 * 24 * time.Hour
+	// HashWait: paling lama menunggu giliran hashing (Subbab 21.10).
+	HashWait = 3 * time.Second
 	// touchEvery membatasi penulisan last_seen_at ke basis data.
 	touchEvery = time.Minute
 
@@ -50,19 +52,24 @@ func NewService(repo Repository, now func() time.Time) *Service {
 		byIP:    newLimiter(50, time.Hour),
 		byKnown: newLimiter(5, 15*time.Minute),
 		// Setiap hashing argon2id memakai 19 MiB. Tanpa batas, seribu
-		// login serentak meminta 19 GB memori.
-		hashing: make(chan struct{}, runtime.GOMAXPROCS(0)),
+		// login serentak meminta 19 GB memori. Slotnya hanya separuh
+		// core, supaya membaca dan memesan tetap kebagian CPU.
+		hashing: make(chan struct{}, max(1, runtime.GOMAXPROCS(0)/2)),
 		dummy:   HashPassword(rand.Text()),
 	}
 }
 
-// acquire mengambil satu slot hashing, atau menyerah bila request
-// sudah dibatalkan (klien menutup koneksi, batas waktu habis) supaya
-// goroutine tidak menumpuk saat login dibanjiri request.
+// acquire mengambil satu slot hashing. Yang menunggu lebih lama dari
+// HashWait ditolak selagi pengirimnya masih mendengarkan: hash untuk
+// orang yang sudah menyerah hanya memperpanjang antrean orang lain.
 func (s *Service) acquire(ctx context.Context) error {
+	late := time.NewTimer(HashWait)
+	defer late.Stop()
 	select {
 	case s.hashing <- struct{}{}:
 		return nil
+	case <-late.C:
+		return ErrBusy
 	case <-ctx.Done():
 		return ctx.Err()
 	}

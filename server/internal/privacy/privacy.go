@@ -91,12 +91,12 @@ func (s *Service) Withdraw(ctx context.Context, id string) error {
 // kehilangan pembelinya, dan kode tiketnya tetap berlaku di pintu masuk.
 func (s *Service) Erase(ctx context.Context, userID int) error {
 	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
-		// Urutan kuncinya sama dengan pemesanan: jenis tiket, lalu orang.
+		// Urutan kuncinya sama dengan pemesanan: orang, lalu jenis tiket.
 		for _, sql := range []string{
+			`SELECT FROM users WHERE id = $1 FOR UPDATE`,
 			`SELECT FROM ticket_types WHERE id IN (SELECT ticket_type_id
 				FROM orders WHERE user_id = $1 AND status = 'pending')
 				ORDER BY id FOR UPDATE`,
-			`SELECT FROM users WHERE id = $1 FOR UPDATE`,
 			// Kursi yang belum dibayar dilepas sekarang juga.
 			`WITH c AS (UPDATE orders SET status = 'cancelled'
 				WHERE user_id = $1 AND status = 'pending'

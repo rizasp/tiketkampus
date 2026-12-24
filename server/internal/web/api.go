@@ -5,12 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"mime"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"tiketkampus/internal/auth"
 )
 
 // Collection adalah bentuk respons semua daftar di API v1. Next
@@ -118,6 +121,13 @@ func (a *App) serverError(w http.ResponseWriter, r *http.Request,
 	err error) {
 	if unstorable(err) {
 		writeProblem(w, r, pBadRequest, "Teks memuat karakter terlarang.")
+		return
+	}
+	if errors.Is(err, auth.ErrBusy) {
+		// Diacak supaya yang ditolak bersama tidak kembali bersama.
+		w.Header().Set("Retry-After", strconv.Itoa(5+rand.IntN(11)))
+		writeProblem(w, r, pBusy, "Banyak orang masuk bersamaan. "+
+			"Coba lagi sebentar lagi.")
 		return
 	}
 	a.Log.Error("kesalahan server", "id", RequestIDFrom(r.Context()),

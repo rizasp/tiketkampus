@@ -23,5 +23,7 @@
 ## Yang tidak diuji di sini
 
 - Asisten: mutunya diukur `tiketkampus evaluasi`, bukan test.
-- Kinerja di bawah beban, keamanan, dan gerbang pembayaran sungguhan.
+- Kinerja di bawah beban: diukur dengan `uji-beban/`, lihat
+  [kinerja.md](kinerja.md).
+- Gerbang pembayaran sungguhan.
 - Pembaca layar dan Safari di iPhone sungguhan: diperiksa dengan tangan.
