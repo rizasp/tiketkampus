@@ -168,7 +168,7 @@ func TestTicketTypesOnlyInList(t *testing.T) {
 	h := newTestApp(t)
 	list := do(h, "GET", "/api/v1/events", "", nil).Body.String()
 	want := `"ticket_types":[{"id":1,"name":"Umum",` +
-		`"price":50000,"left":200}`
+		`"price":50000,"remaining":200}`
 	if !strings.Contains(list, want) {
 		t.Errorf("daftar tidak memuat %s:\n%s", want, list)
 	}

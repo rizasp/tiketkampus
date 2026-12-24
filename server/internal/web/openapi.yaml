@@ -999,7 +999,7 @@ components:
         - /api/v1/events?cursor=MS4xODAwMDAwMDAwMDAwMDAwLjIuZTNiMGM0NDI&limit=2
     TicketType:
       type: object
-      required: [id, name, price, left]
+      required: [id, name, price, remaining]
       properties:
         id: { type: integer }
         name: { type: string, examples: [Mahasiswa] }
@@ -1008,7 +1008,7 @@ components:
           minimum: 0
           description: Harga satu tiket dalam rupiah (tanpa desimal).
           examples: [25000]
-        left:
+        remaining:
           type: integer
           minimum: 0
           description: Sisa kuota saat respons dibuat.

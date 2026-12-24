@@ -25,8 +25,8 @@ type Event struct {
 type TicketType struct {
 	ID    int    `json:"id"`
 	Name  string `json:"name"`
-	Price int    `json:"price"` // rupiah
-	Left  int    `json:"left"`  // sisa kuota
+	Price int    `json:"price"`     // rupiah
+	Left  int    `json:"remaining"` // sisa kuota
 }
 
 // Position adalah posisi sebuah acara dalam urutan (StartsAt, ID).

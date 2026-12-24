@@ -24,7 +24,7 @@ func NewPostgresRepository(db *pgxpool.Pool) *PostgresRepository {
 const eventColumns = `id, title, venue, starts_at, description,
 	category,
 	(SELECT coalesce(json_agg(json_build_object('id', t.id,
-			'name', t.name, 'price', t.price, 'left', t.quota - t.sold)
+			'name', t.name, 'price', t.price, 'remaining', t.quota - t.sold)
 			ORDER BY t.price, t.id), '[]')
 		FROM ticket_types t WHERE t.event_id = events.id),
 	organizer_id, coalesce(poster_key, ''), version`

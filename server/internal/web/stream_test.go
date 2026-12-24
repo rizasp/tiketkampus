@@ -59,11 +59,11 @@ func TestStockStream(t *testing.T) {
 		}
 		t.Fatalf("aliran berakhir sebelum %s: %v", want, lines.Err())
 	}
-	expect(`"left":5`)
+	expect(`"remaining":5`)
 	time.Sleep(500 * time.Millisecond) // melewati kedua batas waktu
 	left.Store(4)
 	hub.Changed(1)
-	expect(`"left":4`)
+	expect(`"remaining":4`)
 
 	// Shutdown selesai segera walaupun penontonnya masih tersambung.
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
