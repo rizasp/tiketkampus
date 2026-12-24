@@ -8,8 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/redis/go-redis/v9"
 
+	"tiketkampus/internal/observe"
 	"tiketkampus/internal/testenv"
 )
 
@@ -50,11 +52,20 @@ func TestCache(t *testing.T) {
 	}
 }
 
+// asked menghitung pertanyaan ke cache, apa pun jawabannya.
+func asked(name string) (n float64) {
+	for _, result := range []string{"hit", "miss", "error"} {
+		n += testutil.ToFloat64(observe.Cache.WithLabelValues(name, result))
+	}
+	return n
+}
+
 // TestHerd: seribu pembaca bersamaan, satu pembacaan. Orang pertama yang
 // pergi tidak menggagalkan yang lain.
 func TestHerd(t *testing.T) {
 	c := &Cache[int]{Redis: open(t), Name: t.Name(), TTL: time.Minute}
 	c.Drop(t.Context(), "x")
+	before := asked(t.Name())
 	var loads atomic.Int32
 	started, finish := make(chan struct{}), make(chan struct{})
 	load := func(ctx context.Context) (int, error) {
@@ -82,6 +93,11 @@ func TestHerd(t *testing.T) {
 		})
 	}
 	leave()
+	// Tunggu sampai keseribu pembaca selesai menanyai Redis, lalu beri
+	// waktu untuk bergabung. Jeda saja tidak cukup di mesin yang sibuk.
+	for asked(t.Name())-before < 1000 {
+		time.Sleep(time.Millisecond)
+	}
 	time.Sleep(50 * time.Millisecond)
 	close(finish)
 	wg.Wait()
