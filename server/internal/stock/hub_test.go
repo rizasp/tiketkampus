@@ -44,7 +44,9 @@ func TestHub(t *testing.T) {
 				t.Fatalf("keadaan pertama = %d", got)
 			}
 		}
-		time.Sleep(Pace)
+		// Penonton yang terlambat mendaftar dibaca di putaran kedua. Tunggu
+		// sampai Run selesai dengan putaran itu dan jedanya.
+		time.Sleep(3 * Pace)
 		queries.Store(0)
 		left.Store(4)
 		h.Changed(7)
