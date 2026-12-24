@@ -1,0 +1,64 @@
+{{define "title"}}Pemberitahuan privasi · TiketKampus{{end}}
+{{define "meta"}}
+  <link rel="canonical" href="{{.Canonical}}">
+{{end}}
+
+{{define "content"}}
+<h1>Pemberitahuan privasi</h1>
+<p>TiketKampus dikelola Panitia HMIF. Kami menyimpan nama dan emailmu
+  untuk menjual tiket, tidak menjual data kepada siapa pun, dan
+  menghapusnya bila kamu memintanya. Berlaku sejak
+  {{hari .Version}}.</p>
+
+<h2>Yang kami simpan, dan untuk apa</h2>
+<dl class="info">
+  <dt>Nama, email, dan kata sandi yang sudah diacak</dt>
+  <dd>Untuk akunmu dan untuk mengirim e-tiket. Tanpa ini tiket tidak
+    dapat dijual kepadamu (dasar: kontrak).</dd>
+  <dt>Pesanan, pembayaran, dan kode tiket</dt>
+  <dd>Untuk mengizinkanmu masuk ke acara (kontrak) dan untuk pembukuan
+    (kewajiban hukum). Nomor kartu tidak pernah sampai kepada kami.</dd>
+  <dt>Alamat IP dan tanda browser</dt>
+  <dd>Untuk menahan orang yang menebak kata sandimu dan mengusut
+    kebocoran (kepentingan sah). Alamat IP tersimpan di catatan server
+    selama 30 hari.</dd>
+  <dt>Alamat notifikasi dan izin email kabar acara</dt>
+  <dd>Hanya bila kamu menyalakannya, dan dapat dimatikan kapan saja di
+    <a href="/app/account">halaman akun</a> (persetujuan).</dd>
+  {{if .Assistant}}
+  <dt>Pertanyaanmu kepada asisten</dt>
+  <dd>Untuk menjawab dan memperbaiki asisten (kepentingan sah). Email dan
+    nomor yang ikut terketik ditutup sebelum disimpan.</dd>
+  {{end}}
+</dl>
+
+<h2>Berapa lama</h2>
+<p>Akun disimpan sampai kamu menghapusnya. Selain itu:</p>
+<dl class="info">
+  {{range .Rules}}<dt>{{.Data}}</dt><dd>{{.Keep}}</dd>
+  {{end}}
+</dl>
+<p>Sesudah itu, atau sesudah akunmu dihapus, yang tersisa dari pesanan
+  hanya jumlah dan harganya untuk pembukuan.</p>
+
+<h2>Siapa lagi yang menerimanya</h2>
+<ul>
+  <li>Gerbang pembayaran: nomor pesanan dan jumlahnya.</li>
+  <li>Layanan email: nama, alamat email, dan e-tiketmu.</li>
+  <li>Layanan notifikasi pembuat browsermu: pengingat yang isinya
+    dienkripsi. Servernya dapat berada di luar Indonesia.</li>
+  {{if .Assistant}}
+  <li>Penyedia model bahasa: isi pertanyaan, tanpa nama dan emailmu.
+    Servernya dapat berada di luar Indonesia.</li>
+  {{end}}
+</ul>
+
+<h2>Hakmu</h2>
+<p>Di <a href="/app/account">halaman akun</a> kamu dapat memperbaiki nama,
+  mengunduh semua datamu, menarik persetujuan, dan menghapus akun. Hasilnya
+  berlaku saat itu juga. Untuk hal lain, termasuk keberatan dan keluhan,
+  tulis kepada <a href="mailto:{{.Contact}}">{{.Contact}}</a>. Kami
+  menjawab paling lambat 3 x 24 jam.</p>
+<p>Belum berusia 18 tahun? Mintalah orang tua atau walimu menulis kepada
+  alamat yang sama sebelum membuat akun.</p>
+{{end}}

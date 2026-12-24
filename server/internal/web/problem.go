@@ -26,9 +26,13 @@ var (
 		"Parameter tidak valid"}
 	pUnauthenticated = ProblemType{"unauthenticated", 401,
 		"Belum masuk"}
-	pForbidden   = ProblemType{"forbidden", 403, "Akses ditolak"}
-	pNotFound    = ProblemType{"not-found", 404, "Tidak ditemukan"}
-	pEmailTaken  = ProblemType{"email-taken", 409, "Email sudah terdaftar"}
+	pForbidden  = ProblemType{"forbidden", 403, "Akses ditolak"}
+	pNotFound   = ProblemType{"not-found", 404, "Tidak ditemukan"}
+	pEmailTaken = ProblemType{"email-taken", 409, "Email sudah terdaftar"}
+	pOwnsEvents = ProblemType{"owns-events", 409,
+		"Akun masih memiliki acara"}
+	pOldNotice = ProblemType{"old-notice", 409,
+		"Pemberitahuan privasi sudah berganti"}
 	pSoldOut     = ProblemType{"sold-out", 409, "Tiket habis"}
 	pSalesClosed = ProblemType{"sales-closed", 409,
 		"Penjualan sudah ditutup"}

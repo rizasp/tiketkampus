@@ -32,7 +32,7 @@ type Service struct {
 }
 
 func NewService(db *pgxpool.Pool, m Mailer, baseURL string) *Service {
-	return &Service{db: db, send: m.Send, domain: m.domain(),
+	return &Service{db: db, send: m.Send, domain: m.Domain(),
 		baseURL: baseURL}
 }
 

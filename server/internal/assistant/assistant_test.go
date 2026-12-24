@@ -292,7 +292,12 @@ func TestStopped(t *testing.T) {
 
 func TestRateAndForget(t *testing.T) {
 	s := newTest(t, &script{steps: []llm.Answer{says("Ada")}})
-	turn, _ := run(t, s, "", "nomorku 0812, ada konser?")
+	turn, _ := run(t, s, "", "nomorku 0812-3456-7890, ada konser?")
+	if q := row[string](t, s, `SELECT question FROM assistant_answers
+		WHERE id = $1`, turn.ID); q !=
+		"nomorku [nomor ponsel], ada konser?" {
+		t.Fatalf("tersimpan apa adanya: %s", q)
+	}
 	if err := s.Rate(t.Context(), 1, turn.ID, 1); !errors.Is(err,
 		ErrNotFound) {
 		t.Fatalf("orang lain boleh menilai: %v", err)
@@ -306,14 +311,6 @@ func TestRateAndForget(t *testing.T) {
 	if q := row[string](t, s, `SELECT question || answer
 		FROM assistant_answers WHERE id = $1`, turn.ID); q != "" {
 		t.Fatalf("masih tersimpan: %s", q)
-	}
-	_, err := s.Store.DB.Exec(t.Context(), `UPDATE assistant_answers
-		SET created_at = now() - interval '31 days'`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n, err := s.Store.Expire(t.Context()); n != 1 || err != nil {
-		t.Fatal(n, err)
 	}
 }
 

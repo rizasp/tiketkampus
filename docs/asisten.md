@@ -20,12 +20,15 @@ Bila model embedding diganti, jalankan `tiketkampus indeks`.
 ## Data yang disimpan
 
 - Pertanyaan, jawaban, penilaian, dan pemakaian token di tabel
-  `assistant_answers`, selama 30 hari. Worker menghapusnya setiap jam.
+  `assistant_answers`, selama 30 hari. Worker menghapusnya setiap jam,
+  juga sesudah asisten dimatikan.
+- Email, nomor 16 angka, dan nomor ponsel di pertanyaan ditutup sebelum
+  disimpan dan sebelum dikirim (`privacy.Mask`).
 - "Hapus percakapan" mengosongkan isinya saat itu juga. Barisnya tetap
   ada supaya jatah dan biaya hari itu tidak kembali.
 - Yang dikirim ke penyedia model: prompt sistem, pertanyaan, empat
   tanya-jawab terakhir, dan hasil alat. Nama, email, dan nomor pengguna
-  tidak ikut. Orang tetap dapat menulisnya sendiri di pertanyaan.
+  tidak ikut. Nama yang ditulis orang di pertanyaannya tetap ikut.
 
 ## Mengubah prompt atau alat
 

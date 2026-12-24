@@ -75,6 +75,7 @@ type Repository interface {
 	// UserByEmail mengembalikan hash kosong (tanpa kesalahan) bila
 	// email tidak terdaftar atau pengguna adalah pembeli tamu.
 	UserByEmail(ctx context.Context, email string) (User, string, error)
+	Rename(ctx context.Context, userID int, name string) error
 	CreateSession(ctx context.Context, tokenHash []byte, userID int,
 		now, expires time.Time) error
 	// Session mengembalikan ErrNoSession bila hash tidak dikenal.

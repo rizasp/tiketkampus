@@ -58,6 +58,14 @@ func (m *MemoryRepository) UserByEmail(_ context.Context,
 	return User{}, "", nil
 }
 
+func (m *MemoryRepository) Rename(_ context.Context, userID int,
+	name string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.users[userID-1].Name = name
+	return nil
+}
+
 func (m *MemoryRepository) CreateSession(_ context.Context, h []byte,
 	userID int, now, expires time.Time) error {
 	m.mu.Lock()

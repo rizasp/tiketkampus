@@ -25,6 +25,7 @@ dapat dipakai kode versi sebelumnya (job `skema`).
    `docker`.
 2. Salin `deploy/compose.yaml`, `Caddyfile`, dan `pasang.sh` ke
    `/srv/tiketkampus`. Isi `.env` dari `env.contoh`, lalu `chmod 600`.
+   Pasang `deploy/journald.conf` supaya log dihapus sesudah 30 hari.
 3. Tulis nama image di `repositori`, mis. `ghcr.io/hmif/tiketkampus`.
 4. Buat kunci SSH khusus: `ssh-keygen -t ed25519 -f kunci -N ''`. Pasang
    kunci publiknya di `~deploy/.ssh/authorized_keys` dengan awalan
@@ -46,6 +47,17 @@ salin `compose.yaml` yang baru sebelum deploy berikutnya.
 
 Anggota grup `docker` setara dengan root. Kunci itu dibatasi pada satu
 perintah, dan `pasang.sh` hanya menerima digest.
+
+## Data di staging
+
+Staging hanya diisi data contoh:
+
+    docker compose run --rm -e TIKET_ENV=development migrate seed
+
+Jangan pernah menyalin basis data
+produksi ke sana: orangnya membeli tiket, bukan mengikuti percobaan.
+Bila sebuah masalah hanya muncul dengan data sungguhan, cari di
+produksi dengan query yang tidak menampilkan nama.
 
 ## Yang belum ada
 

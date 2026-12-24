@@ -187,6 +187,68 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** Perbaiki nama sendiri */
+        patch: operations["renameMe"];
+        trace?: never;
+    };
+    "/api/v1/users/me/consents/newsletter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Izin mengirim kabar acara lewat email */
+        get: operations["getNewsletterConsent"];
+        /**
+         * Beri atau tarik izin kabar acara
+         * @description Kirim notice dari getNewsletterConsent, yaitu versi pemberitahuan yang tampil di layar. Versi lama dijawab 409 (.../old-notice). Menarik izin tidak memerlukannya.
+         */
+        put: operations["setNewsletterConsent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unduh semua data pribadi sendiri
+         * @description POST karena memerlukan kata sandi. Kata sandi yang salah dijawab 422: sesinya sendiri masih sah.
+         */
+        post: operations["exportMyData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/erasure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hapus akun dan data pribadi untuk selamanya
+         * @description Pesanan yang belum dibayar dibatalkan. Kode tiket yang sudah lunas tetap berlaku. Akun yang memiliki acara dijawab 409 (.../owns-events).
+         */
+        post: operations["eraseMyAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -690,6 +752,63 @@ export interface components {
             name: string;
             password: string;
         };
+        NameChange: {
+            name: string;
+        };
+        PasswordCheck: {
+            password: string;
+        };
+        Consent: {
+            /** @enum {string} */
+            purpose: "newsletter";
+            granted: boolean;
+            /** Format: date-time */
+            since?: string;
+            /**
+             * Format: date
+             * @description Versi pemberitahuan privasi yang berlaku sekarang.
+             */
+            notice: string;
+        };
+        ConsentAnswer: {
+            granted: boolean;
+            /** Format: date */
+            notice?: string;
+        };
+        /** @description Bagiannya dapat bertambah. Rincian setiap bagian ada di docs/data-pribadi.md. */
+        DataExport: {
+            /** Format: date-time */
+            generated_at: string;
+            notice: string;
+            account: components["schemas"]["User"];
+            consents: {
+                [key: string]: unknown;
+            }[];
+            orders: {
+                [key: string]: unknown;
+            }[];
+            order_requests: {
+                [key: string]: unknown;
+            }[];
+            reminders: {
+                [key: string]: unknown;
+            };
+            questions: {
+                [key: string]: unknown;
+            }[];
+            events: {
+                [key: string]: unknown;
+            }[];
+        };
+        ErasureReceipt: {
+            /** Format: date-time */
+            erased_at: string;
+            /**
+             * Format: email
+             * @description Alamat untuk pertanyaan sesudah akun tidak ada.
+             */
+            contact: string;
+        };
         Credentials: {
             email: string;
             password: string;
@@ -799,7 +918,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Bertentangan dengan keadaan resource: .../sold-out, .../person-limit, .../sales-closed, .../queue-only, .../not-payable, .../not-extendable, .../not-cancellable, atau .../email-taken. */
+        /** @description Bertentangan dengan keadaan resource: .../sold-out, .../person-limit, .../sales-closed, .../queue-only, .../not-payable, .../not-extendable, .../not-cancellable, .../owns-events, .../old-notice, atau .../email-taken. */
         Conflict: {
             headers: {
                 [name: string]: unknown;
@@ -1267,6 +1386,153 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+        };
+    };
+    renameMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["NameChange"];
+            };
+        };
+        responses: {
+            /** @description Data pengguna setelah diperbaiki. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Validation"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getNewsletterConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Belum pernah menjawab sama dengan granted false. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Consent"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    setNewsletterConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentAnswer"];
+            };
+        };
+        responses: {
+            /** @description Izin setelah diubah. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Consent"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Validation"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    exportMyData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordCheck"];
+            };
+        };
+        responses: {
+            /** @description Seluruh data milik pengguna. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataExport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Validation"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    eraseMyAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordCheck"];
+            };
+        };
+        responses: {
+            /** @description Akun sudah dihapus; semua sesi berakhir. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErasureReceipt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Validation"];
+            429: components["responses"]["RateLimited"];
         };
     };
     login: {

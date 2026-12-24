@@ -2,7 +2,7 @@
 -- semua data lama dihapus lebih dulu.
 TRUNCATE users, sessions, devices, events, ticket_types, orders, tickets,
     event_info, event_passages, assistant_answers,
-    outbox, sent_emails RESTART IDENTITY CASCADE;
+    outbox, sent_emails, consents, erasures RESTART IDENTITY CASCADE;
 
 -- Kata sandi (hanya untuk pengembangan!) berurutan:
 -- panitia-hmif-rahasia, ukm-musik-rahasia-2027,

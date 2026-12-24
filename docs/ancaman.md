@@ -36,6 +36,9 @@ kepercayaan baru: layanan luar baru, peran baru, atau jenis masukan baru.
 | 10 | D | Pendaftaran massal | batas per IP | `serang.mjs` no. 9 |
 | 11 | E | Peserta memakai fitur panitia | peran, matriks akses | `TestAccess` |
 | 12 | E | Paket npm disusupi | tunda 7 hari, tanpa skrip | `.npmrc` |
+| 13 | I | Email pembeli di log | `MaskAttr` | `TestMaskAttr` |
+| 14 | I | Data yang dihapus tertinggal | satu inventaris | `TestErase` |
+| 15 | T | Akun dihapus lewat sesi terbuka | kata sandi lagi | `TestPrivacyRights` |
 
 ## Diterima untuk sementara
 

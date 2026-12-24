@@ -14,7 +14,7 @@ const pages = [
   ["/", "Acara mendatang"], ["/events/1", "Seminar Web"],
   ["/assistant", "Tanya asisten"], ["/cart", "Keranjang"],
   ["/checkout", "Periksa pesanan"],
-  ["/tickets", "Tiket saya"], ["/zzz", "Halaman tidak ditemukan"],
+  ["/tickets", "Tiket saya"], ["/account", "Akun"], ["/zzz", "Halaman tidak ditemukan"],
 ];
 
 test.each(pages)("axe tidak menemukan apa pun di %s", async (path, h1) => {

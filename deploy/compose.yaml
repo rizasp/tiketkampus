@@ -11,6 +11,8 @@ x-app: &app
       postgres://tiket_app:${APP_DB_PASSWORD:?isi di .env}@db/tiketkampus
     TIKET_AMQP_URL: amqp://tiket:${AMQP_PASSWORD:?isi di .env}@rabbitmq/
   restart: unless-stopped
+  logging: # dihapus sesudah 30 hari, lihat journald.conf
+    driver: journald
 services:
   app:
     <<: *app

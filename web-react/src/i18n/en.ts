@@ -9,7 +9,7 @@ export const en: Messages = {
     skip: "Skip to content", nav: "Main", events: "Events",
     cart: (n) => n > 0 ? `Cart (${n})` : "Cart",
     assistant: "Ask", tickets: "My tickets",
-    login: "Sign in", logout: "Sign out",
+    login: "Sign in", logout: "Sign out", account: "Account", privacy: "Privacy",
     language: "Language", loading: "Loading...", retry: "Try again",
     footer: "Run by the HMIF Committee",
     update: "A new version of the app is ready.", reload: "Reload",
@@ -75,6 +75,30 @@ export const en: Messages = {
     submit: "Sign in", wrong: "Wrong email or password.",
     required: "Required.",
   },
+  account: {
+    title: "Account", name: "Name", save: "Save name", saved: "Name saved.",
+    newsletter: "Event news",
+    newsletterAsk: "Email me the events of the next two weeks, at most "
+      + "once a week.",
+    newsletterHelp: "This does not affect buying tickets. You can turn it "
+      + "off here or from any of the emails.",
+    on: "Event news is on.", off: "Event news is off.",
+    data: "Download my data",
+    dataHelp: "One JSON file with everything we store about you.",
+    download: "Download", downloaded: "Your data has been downloaded.",
+    password: "Password", wrong: "Wrong password.",
+    erase: "Delete account",
+    eraseHelp: "Your name, email, orders, and questions are deleted right "
+      + "away and cannot be brought back. Unpaid orders are cancelled.",
+    eraseTickets: "Paid tickets stay valid, but only exist in your email. "
+      + "Keep that email: we cannot send it again or tell you when the "
+      + "event changes.",
+    eraseConfirm: "Delete forever", keep: "Never mind",
+    erased: "Account deleted",
+    erasedText: "Your personal data has been deleted from TiketKampus. "
+      + "Backup copies expire within 35 days. Keep this address in case "
+      + "you still have questions.",
+  },
   tickets: {
     title: "My tickets", empty: "No orders yet.", more: "Load more",
     cancel: "Cancel order", keep: "Keep it",
@@ -117,6 +141,8 @@ export const en: Messages = {
     timeout: "The server took too long to answer.",
     "sold-out": "Not enough tickets left.",
     "person-limit": "At most four tickets of one type per person.",
+    "owns-events": "This account owns events. Hand them over first.",
+    "old-notice": "The privacy notice has changed. Read it, then try again.",
     "sales-closed": "Sales have closed.",
     "not-found": "Not found.",
     "not-cancellable": "This order can no longer be cancelled.",

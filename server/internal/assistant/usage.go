@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"tiketkampus/internal/llm"
+	"tiketkampus/internal/privacy"
 )
 
 type Limits struct {
@@ -44,6 +45,9 @@ func (s *Service) Begin(ctx context.Context, userID int,
 	default:
 		return nil, ErrBusy
 	}
+	// Disimpan dan dikirim ke penyedia model tanpa email dan nomor yang
+	// tidak sengaja ikut diketik (Subbab 20.7).
+	question = privacy.Mask(question)
 	t := &Turn{s: s, question: question}
 	err := pgx.BeginFunc(ctx, s.Store.DB, func(tx pgx.Tx) error {
 		// Satu per satu: dua pertanyaan bersamaan tidak boleh sama-sama
@@ -209,11 +213,4 @@ func (s *Service) own(ctx context.Context, sql string,
 		return ErrNotFound
 	}
 	return err
-}
-
-// Expire menghapus percakapan yang lebih tua dari 30 hari.
-func (s *Store) Expire(ctx context.Context) (int, error) {
-	tag, err := s.DB.Exec(ctx, `DELETE FROM assistant_answers
-		WHERE created_at < now() - interval '30 days'`)
-	return int(tag.RowsAffected()), err
 }

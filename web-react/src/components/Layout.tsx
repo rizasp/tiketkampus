@@ -40,7 +40,8 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className="site-footer">
-        <p className="meta">{t.app.footer}</p>
+        <p className="meta">{t.app.footer} ·{" "}
+          <a href="/privasi">{t.app.privacy}</a></p>
       </footer>
       <PaymentDeadline />
       <Announcer />
@@ -63,6 +64,7 @@ function Navigation() {
       <NavLink to="/assistant">{t.app.assistant}</NavLink>
       <NavLink to="/cart">{t.app.cart(count)}</NavLink>
       <NavLink to="/tickets">{t.app.tickets}</NavLink>
+      {user && <NavLink to="/account">{t.app.account}</NavLink>}
       {user
         ? <button className="link" onClick={() => logout.mutate()}
             disabled={logout.isPending}>{t.app.logout}</button>

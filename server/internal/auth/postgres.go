@@ -49,6 +49,13 @@ func (r *PostgresRepository) UserByEmail(ctx context.Context,
 	return u, *hash, nil
 }
 
+func (r *PostgresRepository) Rename(ctx context.Context, userID int,
+	name string) error {
+	_, err := r.db.Exec(ctx, `UPDATE users SET name = $2 WHERE id = $1`,
+		userID, name)
+	return err
+}
+
 // CreateSession menyimpan sesi baru dan sekaligus membersihkan sesi
 // pengguna yang sama yang sudah kedaluwarsa.
 func (r *PostgresRepository) CreateSession(ctx context.Context,

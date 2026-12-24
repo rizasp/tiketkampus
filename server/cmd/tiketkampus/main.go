@@ -1,4 +1,4 @@
-// TiketKampus — langkah 14 (Bab 19): pengerasan.
+// TiketKampus — langkah 15 (Bab 20): privasi.
 //
 //	tiketkampus           menjalankan migrasi lalu server
 //	tiketkampus worker    mengerjakan antrean: e-tiket, war tiket, dll.
@@ -9,6 +9,10 @@
 //	tiketkampus seed      migrasi, lalu isi data contoh (bukan produksi)
 //	tiketkampus indeks    menghitung ulang indeks pencarian asisten
 //	tiketkampus evaluasi  menguji asisten dengan soal di internal/assistant
+//	tiketkampus kabar     mengirim kabar acara kepada yang menyetujuinya
+//	tiketkampus hapuslagi mengulang penghapusan sesudah pemulihan cadangan
+//	tiketkampus inventaris
+//	                      mencetak rekam kegiatan pemrosesan
 //	tiketkampus vapid     membuat pasangan kunci untuk Web Push
 package main
 
@@ -34,6 +38,7 @@ import (
 	"tiketkampus/internal/event"
 	"tiketkampus/internal/graph"
 	"tiketkampus/internal/order"
+	"tiketkampus/internal/privacy"
 	"tiketkampus/internal/push"
 	"tiketkampus/internal/stock"
 	"tiketkampus/internal/storage"
@@ -55,7 +60,11 @@ func run() error {
 		cmd = os.Args[1]
 	}
 	switch cmd {
-	case "serve", "worker", "mati", "migrate", "seed", "indeks", "evaluasi":
+	case "serve", "worker", "mati", "migrate", "seed", "indeks", "evaluasi",
+		"kabar", "hapuslagi":
+	case "inventaris":
+		privacy.WriteInventory(os.Stdout)
+		return nil
 	case "vapid":
 		private, public, err := push.GenerateKeys()
 		if err == nil {
@@ -73,9 +82,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	var h slog.Handler = slog.NewTextHandler(os.Stdout, nil)
+	opts := &slog.HandlerOptions{ReplaceAttr: privacy.MaskAttr}
+	var h slog.Handler = slog.NewTextHandler(os.Stdout, opts)
 	if cfg.Env == "production" {
-		h = slog.NewJSONHandler(os.Stdout, nil) // mudah diolah mesin
+		h = slog.NewJSONHandler(os.Stdout, opts) // mudah diolah mesin
 	}
 	log := slog.New(h)
 
@@ -112,6 +122,16 @@ func run() error {
 		}
 		log.Info("mengisi data contoh")
 		return db.Seed(context.Background(), pool)
+	case "kabar":
+		n, err := (&privacy.Service{DB: pool}).SendNewsletter(
+			context.Background(), cfg.Mail, cfg.BaseURL, time.Now())
+		log.Info("kabar acara dikirim", "jumlah", n)
+		return err
+	case "hapuslagi":
+		n, err := (&privacy.Service{DB: pool}).EraseAgain(
+			context.Background(), os.Stdin)
+		log.Info("akun dihapus lagi", "jumlah", n)
+		return err
 	case "indeks", "evaluasi":
 		if cfg.Assistant.Chat.BaseURL == "" {
 			return errors.New("isi TIKET_LLM_URL lebih dulu")
@@ -151,6 +171,7 @@ func run() error {
 			time.Now),
 		Orders:   order.NewService(orders, time.Now),
 		Payments: orders,
+		Privacy:  &privacy.Service{DB: pool},
 		Payment:  cfg.Payment,
 		Stock:    hub,
 		Auth: auth.NewService(auth.NewPostgresRepository(pool),
@@ -169,6 +190,7 @@ func run() error {
 		BehindProxy:  cfg.BehindProxy,
 
 		SecurityContact: cfg.SecurityContact,
+		PrivacyContact:  cfg.PrivacyContact,
 	}
 	app.Dashboard = graph.NewHandler(dashboard.NewRepository(pool),
 		cfg.Env == "production", log)

@@ -24,10 +24,13 @@ var bulan = [...]string{"Januari", "Februari", "Maret", "April", "Mei",
 	"Juni", "Juli", "Agustus", "September", "Oktober", "November",
 	"Desember"}
 
-func tanggal(t time.Time) string {
+func hari(t time.Time) string {
 	t = t.In(wib)
-	return fmt.Sprintf("%d %s %d, %02d.%02d WIB", t.Day(),
-		bulan[t.Month()-1], t.Year(), t.Hour(), t.Minute())
+	return fmt.Sprintf("%d %s %d", t.Day(), bulan[t.Month()-1], t.Year())
+}
+
+func tanggal(t time.Time) string {
+	return hari(t) + t.In(wib).Format(", 15.04 WIB")
 }
 
 func iso(t time.Time) string { return t.In(wib).Format(time.RFC3339) }
@@ -88,12 +91,13 @@ func poster(e event.Event) string {
 
 var pages = func() map[string]*template.Template {
 	base := template.Must(template.New("").
-		Funcs(template.FuncMap{"tanggal": tanggal, "iso": iso,
+		Funcs(template.FuncMap{"tanggal": tanggal, "hari": hari, "iso": iso,
 			"rupiah": rupiah, "sisa": sisa, "harga": harga,
 			"poster": poster}).
 		ParseFS(assets, "templates/layout.html"))
 	m := map[string]*template.Template{}
-	for _, n := range []string{"list.html", "detail.html", "error.html"} {
+	for _, n := range []string{"list.html", "detail.html", "error.html",
+		"privacy.html", "unsubscribe.html"} {
 		t := template.Must(base.Clone())
 		m[n] = template.Must(t.ParseFS(assets, "templates/"+n))
 	}

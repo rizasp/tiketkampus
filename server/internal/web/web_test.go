@@ -38,18 +38,20 @@ func newTestApp(t *testing.T, change ...func(*App)) http.Handler {
 	users.AddUser("rina@mhs.example", "Rina", auth.Attendee, pw)
 	events := event.NewMemoryRepository(event.SeedAt(now()))
 	app := &App{
-		Payments:    fakePayments{},
-		Payment:     payment.Config{URL: "https://bayar.example", Secret: pw},
-		Events:      event.NewService(events, now),
-		Orders:      order.NewService(stubOrders{}, now),
-		Auth:        auth.NewService(users, now),
-		Posters:     fakePosters{},
-		Push:        fakePush{},
-		Limiter:     &RateLimiter{Rate: 1, Burst: 20},
-		CORSOrigins: []string{"http://localhost:5173"},
-		BaseURL:     "https://tiket.kampus.example",
-		WebDir:      "testdata",
-		Log:         slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Payments:       fakePayments{},
+		Privacy:        &fakePrivacy{},
+		PrivacyContact: "privasi@kampus.example",
+		Payment:        payment.Config{URL: "https://bayar.example", Secret: pw},
+		Events:         event.NewService(events, now),
+		Orders:         order.NewService(stubOrders{}, now),
+		Auth:           auth.NewService(users, now),
+		Posters:        fakePosters{},
+		Push:           fakePush{},
+		Limiter:        &RateLimiter{Rate: 1, Burst: 20},
+		CORSOrigins:    []string{"http://localhost:5173"},
+		BaseURL:        "https://tiket.kampus.example",
+		WebDir:         "testdata",
+		Log:            slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	for _, f := range change {
 		f(app)

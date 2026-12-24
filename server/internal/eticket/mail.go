@@ -27,9 +27,11 @@ type Mailer struct {
 type Mail struct {
 	ID, Name, To, Subject, Text, File string
 	PDF                               []byte
+	Unsubscribe                       string // alamat berhenti, atau ""
 }
 
-func (m Mailer) domain() string {
+// Domain adalah bagian belakang alamat pengirim, untuk Message-ID.
+func (m Mailer) Domain() string {
 	return m.From[strings.LastIndex(m.From, "@")+1:]
 }
 
@@ -45,10 +47,17 @@ func (m Mailer) Send(ctx context.Context, e Mail) error {
 	msg.SetMessageIDWithValue(e.ID)
 	msg.SetDate()
 	msg.SetBodyString(mail.TypeTextPlain, e.Text)
-	err := msg.AttachReader(e.File, bytes.NewReader(e.PDF),
-		mail.WithFileContentType("application/pdf"))
-	if err != nil {
-		return err
+	if e.Unsubscribe != "" { // tombol "berhenti" di aplikasi email
+		msg.SetGenHeader("List-Unsubscribe", "<"+e.Unsubscribe+">")
+		msg.SetGenHeader("List-Unsubscribe-Post",
+			"List-Unsubscribe=One-Click")
+	}
+	if e.PDF != nil {
+		err := msg.AttachReader(e.File, bytes.NewReader(e.PDF),
+			mail.WithFileContentType("application/pdf"))
+		if err != nil {
+			return err
+		}
 	}
 
 	host, port, err := net.SplitHostPort(m.Addr)

@@ -18,6 +18,7 @@ import (
 	"tiketkampus/internal/event"
 	"tiketkampus/internal/order"
 	"tiketkampus/internal/outbox"
+	"tiketkampus/internal/privacy"
 	"tiketkampus/internal/push"
 )
 
@@ -95,11 +96,11 @@ func (w *Worker) Run(ctx context.Context) {
 				return w.Orders.Expire(ctx, 500)
 			})
 	})
-	// Juga ketika asisten dimatikan: janji 30 hari berlaku bagi
-	// percakapan yang sudah tersimpan.
+	// Tidak bergantung pada fitur mana yang menyala: data dari fitur yang
+	// sudah dimatikan pun harus pergi pada waktunya.
 	wg.Go(func() {
-		w.every(ctx, time.Hour, "percakapan dihapus",
-			(&assistant.Store{DB: w.DB}).Expire)
+		w.every(ctx, time.Hour, "masa simpan habis",
+			(&privacy.Service{DB: w.DB}).Expire)
 	})
 	if w.Push != nil {
 		wg.Go(func() {

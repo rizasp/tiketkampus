@@ -100,8 +100,8 @@ func (s *Service) Register(ctx context.Context,
 		a.Address != in.Email {
 		errs["email"] = "format email tidak valid"
 	}
-	if n := utf8.RuneCountInString(in.Name); n < 1 || n > 100 {
-		errs["name"] = "wajib diisi, maksimal 100 karakter"
+	if !validName(in.Name) {
+		errs["name"] = nameRule
 	}
 	n := utf8.RuneCountInString(in.Password)
 	local, _, _ := strings.Cut(in.Email, "@")
@@ -121,6 +121,45 @@ func (s *Service) Register(ctx context.Context,
 		return User{}, err
 	}
 	return s.repo.CreateUser(ctx, in, h)
+}
+
+const nameRule = "wajib diisi, maksimal 100 karakter"
+
+func validName(name string) bool {
+	n := utf8.RuneCountInString(name)
+	return n >= 1 && n <= 100
+}
+
+// Rename memperbaiki nama atas permintaan pemiliknya.
+func (s *Service) Rename(ctx context.Context, u User,
+	name string) (User, error) {
+	name = strings.TrimSpace(name)
+	if !validName(name) {
+		return User{}, ValidationError{"name": nameRule}
+	}
+	u.Name = name
+	return u, s.repo.Rename(ctx, u.ID, name)
+}
+
+// Confirm meminta kata sandi sekali lagi sebelum data diunduh atau
+// dihapus: laptop yang ditinggal terbuka belum tentu dipegang pemiliknya.
+func (s *Service) Confirm(ctx context.Context, u User,
+	password string) error {
+	key, now := "konfirmasi "+u.Email, s.now()
+	limits := []limit{{s.byKnown, key}}
+	if wait := longest(limits, now); wait > 0 {
+		return Locked{wait}
+	}
+	_, hash, err := s.repo.UserByEmail(ctx, u.Email)
+	if err != nil {
+		return err
+	}
+	ok, err := s.check(ctx, password, hash)
+	if err == nil && !ok {
+		s.byKnown.fail(key, now)
+		return ErrInvalidCredentials
+	}
+	return err
 }
 
 // Login memeriksa kata sandi dan membuat sesi baru. Token yang

@@ -11,6 +11,7 @@ export type TicketType = Schemas["TicketType"];
 export type TicketTypeList = Schemas["TicketTypeList"];
 export type Order = Schemas["Order"];
 export type User = Schemas["User"];
+export type Consent = Schemas["Consent"];
 export type AssistantOffer = Schemas["AssistantOffer"];
 export type AssistantResult = Schemas["AssistantResult"];
 export interface AssistantSource { event_id: number; title: string }
@@ -109,6 +110,23 @@ export async function getMe(signal: AbortSignal): Promise<User | null> {
     throw err;
   }
 }
+
+export const renameMe = (name: string) =>
+  unwrap(api.PATCH("/api/v1/users/me", {
+    body: { name },
+    headers: { "Content-Type": "application/merge-patch+json" } }));
+
+export const getNewsletterConsent = (signal: AbortSignal) =>
+  unwrap(api.GET("/api/v1/users/me/consents/newsletter", { signal }));
+
+export const setNewsletterConsent = (body: Schemas["ConsentAnswer"]) =>
+  unwrap(api.PUT("/api/v1/users/me/consents/newsletter", { body }));
+
+export const exportMyData = (password: string) =>
+  unwrap(api.POST("/api/v1/users/me/export", { body: { password } }));
+
+export const eraseMyAccount = (password: string) =>
+  unwrap(api.POST("/api/v1/users/me/erasure", { body: { password } }));
 
 export const login = (body: { email: string; password: string }) =>
   unwrap(api.POST("/api/v1/sessions", { body }));

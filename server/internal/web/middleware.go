@@ -68,7 +68,9 @@ func (s *statusRecorder) Unwrap() http.ResponseWriter {
 }
 
 // Logging mencatat satu baris log terstruktur untuk setiap request.
-func Logging(log *slog.Logger) Middleware {
+// Alamat IP-nya ikut: tanpa itu, request yang berhasil tidak dapat
+// dihubungkan dengan penyerangnya ketika ada kebocoran.
+func Logging(log *slog.Logger, ip func(*http.Request) string) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter,
 			r *http.Request) {
@@ -79,6 +81,7 @@ func Logging(log *slog.Logger) Middleware {
 				"id", RequestIDFrom(r.Context()),
 				"method", r.Method,
 				"path", r.URL.Path,
+				"ip", ip(r),
 				"status", rec.status,
 				"bytes", rec.bytes,
 				"dur", time.Since(start).Round(time.Microsecond))

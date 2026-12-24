@@ -11,8 +11,9 @@ Dijalankan oleh `tiketkampus worker`. Server hanya menulis ke tabel
 | `indeks` | ID acara | 8 kali | +30 detik | asisten memakai informasi lama ([asisten.md](asisten.md)) |
 
 Pekerjaan berkala yang tidak memerlukan broker: melepas kursi yang tidak
-dibayar, mencatat pengingat yang jatuh tempo, dan menghapus percakapan
-asisten yang lebih tua dari 30 hari. Mengantar `outbox` memerlukannya.
+dibayar, mencatat pengingat yang jatuh tempo, dan menghapus data yang
+masa simpannya habis (`internal/privacy/retention.go`, setiap jam).
+Mengantar `outbox` memerlukannya.
 
 ## Bila ada pesan mati
 
@@ -23,7 +24,16 @@ asisten yang lebih tua dari 30 hari. Mengantar `outbox` memerlukannya.
 Mengantar ulang aman: semua konsumen boleh menerima pesan yang sama dua
 kali. Pesan yang memang rusak akan kembali ke antrean mati.
 
+## Kabar acara
+
+`tiketkampus kabar` mengirim acara dua minggu ke depan kepada yang
+menyetujuinya. Jadwalkan seminggu sekali. Menjalankannya dua kali dalam
+minggu yang sama tidak mengirim dua kali.
+
 ## Yang perlu dipantau
+
+- log `masa simpan habis`: bila tidak pernah muncul, penghapusannya
+  berhenti;
 
 - umur baris `outbox` tertua yang belum terkirim (biasanya di bawah
   satu detik);

@@ -40,6 +40,8 @@ export const state = {
   quota: true,
   rating: 0,
   forgotten: false,
+  newsletter: false,
+  erased: false,
 };
 
 // Aliran asisten. Potongannya sengaja tidak jatuh di batas peristiwa.
@@ -66,6 +68,9 @@ const current = () => ({ ...placed, status: state.status,
   deadline: state.status !== "pending" ? undefined : {
     expires_at: `2099-01-01T10:${10 + state.extended}:00+07:00`,
     expires_in: state.expiresIn, can_extend: true } });
+
+const consent = () => ({ purpose: "newsletter" as const,
+  granted: state.newsletter, notice: "2026-12-24" });
 
 const inQueue = () => state.queue > 0
   ? reply("placeOrder", 202,
@@ -97,6 +102,28 @@ async function server(input: RequestInfo | URL): Promise<Response> {
     case "GET /api/v1/users/me":
       return state.signedIn ? reply("getMe", 200, rina)
         : problem(401, "unauthenticated");
+    case "PATCH /api/v1/users/me":
+      return reply("renameMe", 200,
+        { ...rina, name: (await request.json()).name });
+    case "PUT /api/v1/users/me/consents/newsletter":
+      state.newsletter = (await request.json()).granted;
+      return reply("setNewsletterConsent", 200, consent());
+    case "GET /api/v1/users/me/consents/newsletter":
+      return reply("getNewsletterConsent", 200, consent());
+    case "POST /api/v1/users/me/export":
+      return (await request.json()).password !== "benar"
+        ? problem(422, "validation")
+        : reply("exportMyData", 200, { generated_at: "2099-01-01T00:00:00Z",
+          notice: "2026-12-24", account: rina, consents: [], orders: [],
+          order_requests: [], reminders: {}, questions: [], events: [] });
+    case "POST /api/v1/users/me/erasure":
+      if ((await request.json()).password !== "benar") {
+        return problem(422, "validation");
+      }
+      state.erased = true;
+      state.signedIn = false;
+      return reply("eraseMyAccount", 200, {
+        erased_at: "2099-01-01T00:00:00Z", contact: "privasi@x.example" });
     case "GET /api/v1/events/1/info":
       return reply("getEventInfo", 200, { items: [
         { question: "Di mana parkirnya?", answer: "Gerbang Selatan." }] });
@@ -165,7 +192,7 @@ beforeEach(() => {
     soldOut: new Set(), orders: [], status: "paid", expiresIn: 1800,
     queue: 0, extended: 0,
     questions: [], reply: [], hang: false, quota: true, rating: 0,
-    forgotten: false });
+    forgotten: false, newsletter: false, erased: false });
   FakeEventSource.all = [];
   vi.stubGlobal("EventSource", FakeEventSource);
   useCart.getState().clear();

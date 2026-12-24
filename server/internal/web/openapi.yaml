@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: API TiketKampus
-  version: 1.5.0
+  version: 1.6.0
   summary: Pemesanan tiket acara kampus.
   description: |
     API JSON untuk aplikasi web dan seluler TiketKampus.
@@ -356,6 +356,134 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+    patch:
+      operationId: renameMe
+      tags: [akun]
+      summary: Perbaiki nama sendiri
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/NameChange' }
+      responses:
+        '200':
+          description: Data pengguna setelah diperbaiki.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/users/me/consents/newsletter:
+    get:
+      operationId: getNewsletterConsent
+      tags: [akun]
+      summary: Izin mengirim kabar acara lewat email
+      security:
+        - cookieSession: []
+      responses:
+        '200':
+          description: Belum pernah menjawab sama dengan granted false.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Consent' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    put:
+      operationId: setNewsletterConsent
+      tags: [akun]
+      summary: Beri atau tarik izin kabar acara
+      description: >
+        Kirim notice dari getNewsletterConsent, yaitu versi pemberitahuan
+        yang tampil di layar. Versi lama dijawab 409 (.../old-notice).
+        Menarik izin tidak memerlukannya.
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConsentAnswer' }
+      responses:
+        '200':
+          description: Izin setelah diubah.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Consent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/users/me/export:
+    post:
+      operationId: exportMyData
+      tags: [akun]
+      summary: Unduh semua data pribadi sendiri
+      description: >
+        POST karena memerlukan kata sandi. Kata sandi yang salah dijawab
+        422: sesinya sendiri masih sah.
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordCheck' }
+      responses:
+        '200':
+          description: Seluruh data milik pengguna.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DataExport' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/users/me/erasure:
+    post:
+      operationId: eraseMyAccount
+      tags: [akun]
+      summary: Hapus akun dan data pribadi untuk selamanya
+      description: >
+        Pesanan yang belum dibayar dibatalkan. Kode tiket yang sudah lunas
+        tetap berlaku. Akun yang memiliki acara dijawab 409
+        (.../owns-events).
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordCheck' }
+      responses:
+        '200':
+          description: Akun sudah dihapus; semua sesi berakhir.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErasureReceipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
 
   /api/v1/sessions:
     post:
@@ -1135,6 +1263,67 @@ components:
         email: { type: string, format: email }
         name: { type: string, minLength: 1, maxLength: 100 }
         password: { type: string, minLength: 15, maxLength: 128 }
+    NameChange:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+    PasswordCheck:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password: { type: string }
+    Consent:
+      type: object
+      required: [purpose, granted, notice]
+      properties:
+        purpose: { type: string, enum: [newsletter] }
+        granted: { type: boolean }
+        since: { type: string, format: date-time }
+        notice:
+          type: string
+          format: date
+          description: Versi pemberitahuan privasi yang berlaku sekarang.
+    ConsentAnswer:
+      type: object
+      additionalProperties: false
+      required: [granted]
+      properties:
+        granted: { type: boolean }
+        notice: { type: string, format: date }
+    DataExport:
+      type: object
+      description: >
+        Bagiannya dapat bertambah. Rincian setiap bagian ada di
+        docs/data-pribadi.md.
+      required: [generated_at, notice, account, consents, orders,
+        order_requests, reminders, questions, events]
+      properties:
+        generated_at: { type: string, format: date-time }
+        notice: { type: string }
+        account: { $ref: '#/components/schemas/User' }
+        consents: { type: array, items: { type: object,
+            additionalProperties: true } }
+        orders: { type: array, items: { type: object,
+            additionalProperties: true } }
+        order_requests: { type: array, items: { type: object,
+            additionalProperties: true } }
+        reminders: { type: object, additionalProperties: true }
+        questions: { type: array, items: { type: object,
+            additionalProperties: true } }
+        events: { type: array, items: { type: object,
+            additionalProperties: true } }
+    ErasureReceipt:
+      type: object
+      required: [erased_at, contact]
+      properties:
+        erased_at: { type: string, format: date-time }
+        contact:
+          type: string
+          format: email
+          description: Alamat untuk pertanyaan sesudah akun tidak ada.
     Credentials:
       type: object
       additionalProperties: false
@@ -1236,7 +1425,8 @@ components:
       description: >
         Bertentangan dengan keadaan resource: .../sold-out,
         .../person-limit, .../sales-closed, .../queue-only, .../not-payable,
-        .../not-extendable, .../not-cancellable, atau .../email-taken.
+        .../not-extendable, .../not-cancellable, .../owns-events,
+        .../old-notice, atau .../email-taken.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }

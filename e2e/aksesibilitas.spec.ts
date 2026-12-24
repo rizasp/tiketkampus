@@ -21,7 +21,8 @@ test("semua halaman pada lebar 320 px", async ({
   await page.emulateMedia({ reducedMotion: "reduce" });
   const acara = await buatAcara({ Mahasiswa: 9 });
   for (const path of ["/", `/events/${acara.id}`, "/app/",
-    `/app/events/${acara.id}`, "/app/cart", "/app/zzz"]) {
+    `/app/events/${acara.id}`, "/app/cart", "/app/account",
+    "/privasi", "/app/zzz"]) {
     await test.step(path, async () => {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

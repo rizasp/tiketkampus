@@ -34,6 +34,7 @@ type Config struct {
 	BaseURL         string         // alamat publik, tanpa / di akhir
 	RateLimit       float64        // perubahan data per detik, per orang
 	SecurityContact string         // mis. mailto:keamanan@kampus.example
+	PrivacyContact  string         // alamat email untuk hak subjek data
 	AppDBPassword   string         // kata sandi peran tiket_app (migrate)
 	BehindProxy     bool           // hanya bila semua request lewat proxy kita
 }
@@ -145,6 +146,8 @@ func Load(getenv func(string) string) (Config, error) {
 		ContainsAny(c.SecurityContact, "\r\n") {
 		return c, fmt.Errorf("TIKET_SECURITY_CONTACT: satu baris saja")
 	}
+	c.PrivacyContact = cmp.Or(getenv("TIKET_PRIVACY_CONTACT"),
+		"privasi@kampus.example")
 	c.BehindProxy = getenv("TIKET_BEHIND_PROXY") == "1"
 	c.AMQPURL = getenv("TIKET_AMQP_URL")
 	c.Mail = eticket.Mailer{

@@ -30,6 +30,7 @@ type App struct {
 	Stock       *stock.Hub         // nil = siaran stok dimatikan
 	Push        PushService        // nil = pengingat dimatikan
 	Assistant   *assistant.Service // nil = asisten dimatikan
+	Privacy     PrivacyStore
 	Payments    PaymentStore
 	Payment     payment.Config // URL kosong = pembayaran dimatikan
 	Limiter     *RateLimiter   // nil = tanpa batas laju
@@ -39,6 +40,7 @@ type App struct {
 	FilesOrigin string         // origin poster untuk CSP, atau ""
 	// SecurityContact ditulis di security.txt, mis. mailto:...
 	SecurityContact string
+	PrivacyContact  string // email di /privasi
 	Log             *slog.Logger
 	WebDir          string // bila tidak kosong, disajikan di /app/
 	SecureCookie    bool   // true di produksi (HTTPS)
@@ -79,6 +81,15 @@ func (a *App) Handler() http.Handler {
 	// Akun dan sesi
 	mux.HandleFunc("POST /api/v1/users", a.perIP(a.apiRegister))
 	mux.HandleFunc("GET /api/v1/users/me", a.requireUser(a.apiMe))
+	mux.HandleFunc("PATCH /api/v1/users/me", a.requireUser(a.apiRename))
+	mux.HandleFunc("GET /api/v1/users/me/consents/newsletter",
+		a.requireUser(a.apiGetConsent))
+	mux.HandleFunc("PUT /api/v1/users/me/consents/newsletter",
+		a.requireUser(a.apiSetConsent))
+	mux.HandleFunc("POST /api/v1/users/me/export",
+		a.requireUser(a.confirmed(a.apiExport)))
+	mux.HandleFunc("POST /api/v1/users/me/erasure",
+		a.requireUser(a.confirmed(a.apiErase)))
 	mux.HandleFunc("POST /api/v1/sessions", a.apiLogin)
 	mux.HandleFunc("DELETE /api/v1/sessions/current",
 		a.requireUser(a.apiLogout))
@@ -132,6 +143,9 @@ func (a *App) Handler() http.Handler {
 	// Halaman HTML hasil render server
 	mux.HandleFunc("GET /{$}", a.pageListEvents)
 	mux.HandleFunc("GET /events/{id}", a.pageShowEvent)
+	mux.HandleFunc("GET /privasi", a.pagePrivacy)
+	mux.HandleFunc("GET /berhenti/{id}", a.pageUnsubscribe)
+	mux.HandleFunc("POST /berhenti/{id}", a.perIP(a.unsubscribe))
 
 	// Aset statis dan pemeriksaan kesehatan
 	static, _ := fs.Sub(assets, "static")
@@ -154,6 +168,7 @@ func (a *App) Handler() http.Handler {
 	if err != nil {
 		panic(err) // origin sudah divalidasi config.Load
 	}
-	return Chain(mux, RequestID, Logging(a.Log), a.secureHeaders,
-		Recover(a.Log), CORS(a.CORSOrigins), csrf, a.loadUser, a.rateLimit)
+	return Chain(mux, RequestID, Logging(a.Log, a.clientIP),
+		a.secureHeaders, Recover(a.Log), CORS(a.CORSOrigins), csrf,
+		a.loadUser, a.rateLimit)
 }

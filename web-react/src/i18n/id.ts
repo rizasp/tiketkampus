@@ -3,7 +3,7 @@ export const id = {
     skip: "Langsung ke isi", nav: "Utama", events: "Acara",
     cart: (n: number) => n > 0 ? `Keranjang (${n})` : "Keranjang",
     assistant: "Tanya", tickets: "Tiket saya",
-    login: "Masuk", logout: "Keluar",
+    login: "Masuk", logout: "Keluar", account: "Akun", privacy: "Privasi",
     language: "Bahasa", loading: "Memuat...", retry: "Coba lagi",
     footer: "Dikelola Panitia HMIF",
     update: "Versi baru aplikasi sudah siap.", reload: "Muat ulang",
@@ -73,6 +73,31 @@ export const id = {
     submit: "Masuk", wrong: "Email atau kata sandi salah.",
     required: "Wajib diisi.",
   },
+  account: {
+    title: "Akun", name: "Nama", save: "Simpan nama", saved: "Nama disimpan.",
+    newsletter: "Kabar acara",
+    newsletterAsk: "Kirimi saya email berisi acara dua minggu ke depan, "
+      + "paling banyak sekali seminggu.",
+    newsletterHelp: "Tidak memengaruhi pembelian tiket. Dapat dimatikan "
+      + "di sini atau dari setiap emailnya.",
+    on: "Kabar acara dinyalakan.", off: "Kabar acara dimatikan.",
+    data: "Unduh data saya",
+    dataHelp: "Satu berkas JSON berisi semua yang kami simpan tentangmu.",
+    download: "Unduh", downloaded: "Data sudah diunduh.",
+    password: "Kata sandi", wrong: "Kata sandi salah.",
+    erase: "Hapus akun",
+    eraseHelp: "Nama, email, pesanan, dan pertanyaanmu dihapus sekarang "
+      + "juga dan tidak dapat dikembalikan. Pesanan yang belum dibayar "
+      + "dibatalkan.",
+    eraseTickets: "Tiket yang sudah lunas tetap berlaku, tetapi hanya "
+      + "ada di emailmu. Simpan email itu, karena kami tidak dapat "
+      + "mengirimnya lagi atau mengabarimu bila acaranya berubah.",
+    eraseConfirm: "Hapus untuk selamanya", keep: "Tidak jadi",
+    erased: "Akun sudah dihapus",
+    erasedText: "Data pribadimu sudah dihapus dari TiketKampus. Salinan "
+      + "cadangan ikut habis dalam 35 hari. Simpan alamat ini bila masih "
+      + "ada pertanyaan.",
+  },
   tickets: {
     title: "Tiket saya", empty: "Belum ada pesanan.", more: "Muat lagi",
     cancel: "Batalkan pesanan", keep: "Tidak jadi",
@@ -116,6 +141,8 @@ export const id = {
     timeout: "Server terlalu lama menjawab.",
     "sold-out": "Tiketnya tidak cukup lagi.",
     "person-limit": "Paling banyak empat tiket sejenis per orang.",
+    "owns-events": "Akun ini memiliki acara. Pindahkan acaranya dulu.",
+    "old-notice": "Pemberitahuan privasi berganti. Baca lagi, lalu ulangi.",
     "sales-closed": "Penjualan sudah ditutup.",
     "not-found": "Tidak ditemukan.",
     "not-cancellable": "Pesanan ini tidak dapat dibatalkan lagi.",

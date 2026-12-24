@@ -9,7 +9,8 @@ import (
 // spaRoutes adalah alamat yang dikenal router di web-react/src/routes.tsx.
 // {x} mewakili satu bagian path; benar tidaknya ID diperiksa API.
 var spaRoutes = []string{"/{$}", "/events/{id}", "/cart", "/checkout",
-	"/login", "/tickets", "/assistant"}
+	"/login", "/tickets", "/assistant", "/account",
+	"/erased"}
 
 // spa menyajikan hasil build web-react. Berkas dikirim apa adanya; rute
 // yang dikenal router mendapat index.html; sisanya index.html juga,

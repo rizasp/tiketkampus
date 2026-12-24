@@ -3,6 +3,7 @@ import {
   infiniteQueryOptions, MutationCache, QueryCache, QueryClient,
   queryOptions, useMutation, useQueryClient,
 } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { useCart } from "../cart.ts";
 import { stopReminders } from "../reminders.ts";
 import { forgetTickets, loadTickets } from "../savedTickets.ts";
@@ -97,6 +98,58 @@ export function useLogin() {
   });
 }
 
+// Komputer lab dipakai bergantian: jangan tinggalkan apa pun.
+function forgetUser(client: QueryClient) {
+  client.removeQueries({ queryKey: ordersQuery.queryKey });
+  client.removeQueries({ queryKey: newsletterQuery.queryKey });
+  client.setQueryData(meQuery.queryKey, null);
+  useCart.getState().clear();
+}
+
+export const newsletterQuery = queryOptions({
+  queryKey: ["me", "newsletter"],
+  queryFn: ({ signal }) => api.getNewsletterConsent(signal),
+});
+
+export function useNewsletter() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: api.setNewsletterConsent,
+    onSuccess: (consent) =>
+      client.setQueryData(newsletterQuery.queryKey, consent),
+    // Pemberitahuannya mungkin baru saja berganti.
+    onError: () => client.invalidateQueries({
+      queryKey: newsletterQuery.queryKey }),
+  });
+}
+
+export function useRename() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: api.renameMe,
+    onSuccess: (user) => client.setQueryData(meQuery.queryKey, user),
+  });
+}
+
+// Server lebih dulu: bila ia menolak, salinan di sini masih dibutuhkan.
+// Yang di browser dihapus sesudahnya, walaupun sebagian gagal.
+export function useErase() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (password: string) => {
+      const receipt = await api.eraseMyAccount(password);
+      await Promise.allSettled([forgetTickets(), stopReminders()]);
+      client.removeQueries({ queryKey: savedTicketsQuery.queryKey });
+      return receipt;
+    },
+  });
+}
+
+export function useForgetUser() {
+  const client = useQueryClient();
+  return useCallback(() => forgetUser(client), [client]);
+}
+
 export function useLogout() {
   const client = useQueryClient();
   return useMutation({
@@ -107,12 +160,7 @@ export function useLogout() {
       await stopReminders().catch(console.error);
       return api.logout();
     },
-    onSuccess: () => {
-      // Komputer lab dipakai bergantian: jangan tinggalkan apa pun.
-      client.removeQueries({ queryKey: ordersQuery.queryKey });
-      client.setQueryData(meQuery.queryKey, null);
-      useCart.getState().clear();
-    },
+    onSuccess: () => forgetUser(client),
   });
 }
 
