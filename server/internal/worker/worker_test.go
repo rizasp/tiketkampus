@@ -131,3 +131,36 @@ func TestPipeline(t *testing.T) {
 	stop()
 	<-done // berhenti dengan bersih
 }
+
+// TestExpireWithoutAssistant: pemasangan yang mematikan asisten tetap
+// menghapus percakapan lama.
+func TestExpireWithoutAssistant(t *testing.T) {
+	pool := dbtest.New(t)
+	ctx, stop := context.WithTimeout(t.Context(), 10*time.Second)
+	defer stop()
+	if err := db.Seed(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	_, err := pool.Exec(ctx, `INSERT INTO assistant_answers
+		(conversation_id, user_id, question, model, prompt, cost, created_at)
+		SELECT gen_random_uuid(), 4, 'q', 'm', 1, 0, now() - age
+		FROM unnest(ARRAY[interval '29 days', interval '31 days']) age`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &Worker{DB: pool, Orders: order.NewPostgresRepository(pool),
+		Log: slog.New(slog.DiscardHandler)}
+	done := make(chan struct{})
+	go func() { w.Run(ctx); close(done) }()
+	left := 2
+	for left == 2 && err == nil {
+		time.Sleep(20 * time.Millisecond)
+		err = pool.QueryRow(ctx, `SELECT count(*)
+			FROM assistant_answers`).Scan(&left)
+	}
+	stop()
+	<-done
+	if left != 1 || err != nil {
+		t.Errorf("%d percakapan tersisa, bukan 1: %v", left, err)
+	}
+}

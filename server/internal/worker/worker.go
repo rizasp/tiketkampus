@@ -95,11 +95,12 @@ func (w *Worker) Run(ctx context.Context) {
 				return w.Orders.Expire(ctx, 500)
 			})
 	})
-	if w.Search != nil {
-		wg.Go(func() {
-			w.every(ctx, time.Hour, "percakapan dihapus", w.Search.Expire)
-		})
-	}
+	// Juga ketika asisten dimatikan: janji 30 hari berlaku bagi
+	// percakapan yang sudah tersimpan.
+	wg.Go(func() {
+		w.every(ctx, time.Hour, "percakapan dihapus",
+			(&assistant.Store{DB: w.DB}).Expire)
+	})
 	if w.Push != nil {
 		wg.Go(func() {
 			w.every(ctx, time.Minute, "pengingat dicatat", w.Push.Remind)
