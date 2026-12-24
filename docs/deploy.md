@@ -38,6 +38,12 @@ Aplikasi berjalan di belakang Caddy, jadi `compose.yaml` mengisi
 `TIKET_BEHIND_PROXY=1`. Jangan mengisinya bila port 8080 terbuka untuk
 umum: siapa pun lalu dapat mengarang alamatnya sendiri.
 
+Aplikasi masuk ke basis data sebagai `tiket_app`, yang hanya dapat
+membaca dan mengubah isi tabel. Peran itu dibuat dan diberi izin oleh
+layanan `migrate`, satu-satunya yang masuk sebagai pemilik. Bila server
+sudah berjalan sejak Bab 18, tambahkan `APP_DB_PASSWORD` ke `.env` dan
+salin `compose.yaml` yang baru sebelum deploy berikutnya.
+
 Anggota grup `docker` setara dengan root. Kunci itu dibatasi pada satu
 perintah, dan `pasang.sh` hanya menerima digest.
 

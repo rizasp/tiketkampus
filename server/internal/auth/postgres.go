@@ -95,3 +95,29 @@ func (r *PostgresRepository) DeleteSession(ctx context.Context,
 		WHERE token_hash = $1`, tokenHash)
 	return err
 }
+
+func (r *PostgresRepository) KnownDevice(ctx context.Context,
+	deviceHash []byte, email string, since time.Time) (bool, error) {
+	var known bool
+	err := r.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM devices d
+		JOIN users u ON u.id = d.user_id
+		WHERE d.device_hash = $1 AND u.email = $2 AND d.created_at > $3)`,
+		deviceHash, email, since).Scan(&known)
+	return known, err
+}
+
+// AddDevice sekaligus membuang perangkat yang sudah terlalu lama.
+func (r *PostgresRepository) AddDevice(ctx context.Context,
+	deviceHash []byte, userID int, now time.Time) error {
+	return pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `DELETE FROM devices
+			WHERE user_id = $1 AND created_at <= $2`, userID,
+			now.Add(-DeviceLifetime))
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO devices (device_hash, user_id,
+			created_at) VALUES ($1, $2, $3)`, deviceHash, userID, now)
+		return err
+	})
+}

@@ -115,6 +115,7 @@ export const id = {
     network: "Server tidak dapat dihubungi. Periksa jaringan.",
     timeout: "Server terlalu lama menjawab.",
     "sold-out": "Tiketnya tidak cukup lagi.",
+    "person-limit": "Paling banyak empat tiket sejenis per orang.",
     "sales-closed": "Penjualan sudah ditutup.",
     "not-found": "Tidak ditemukan.",
     "not-cancellable": "Pesanan ini tidak dapat dibatalkan lagi.",

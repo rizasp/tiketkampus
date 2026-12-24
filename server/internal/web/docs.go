@@ -19,5 +19,6 @@ func serveOpenAPI(w http.ResponseWriter, r *http.Request) {
 func serveDocs(w http.ResponseWriter, r *http.Request) {
 	b, _ := assets.ReadFile("docs.html")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", docsPolicy)
 	w.Write(b)
 }

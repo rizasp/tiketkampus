@@ -84,6 +84,7 @@ type PlaceInput struct {
 var (
 	ErrTicketTypeNotFound = errors.New("jenis tiket tidak ditemukan")
 	ErrSoldOut            = errors.New("tiket habis")
+	ErrPersonLimit        = errors.New("batas tiket per orang tercapai")
 	ErrSalesClosed        = errors.New("penjualan sudah ditutup")
 	ErrOrderNotFound      = errors.New("pesanan tidak ditemukan")
 	ErrNotCancellable     = errors.New("pesanan tidak dapat dibatalkan")

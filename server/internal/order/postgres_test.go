@@ -227,8 +227,8 @@ func TestIdempotencyKey(t *testing.T) {
 func TestByUserPages(t *testing.T) {
 	svc, _ := setup(t)
 	ctx := context.Background()
-	for range 5 {
-		_, err := svc.Place(ctx, rina, order.PlaceInput{TicketTypeID: 3,
+	for _, id := range []int{3, 4, 3, 4, 3} {
+		_, err := svc.Place(ctx, rina, order.PlaceInput{TicketTypeID: id,
 			Quantity: 1}, "")
 		if err != nil {
 			t.Fatal(err)
@@ -250,6 +250,37 @@ func TestByUserPages(t *testing.T) {
 	}
 	if fmt.Sprint(got) != "[5 4 3 2 1]" {
 		t.Errorf("pesanan lintas halaman = %v", got)
+	}
+}
+
+// TestPersonLimit: empat pesanan bersamaan dari satu akun tetap hanya
+// menghasilkan empat tiket sejenis; pesanan yang batal tidak dihitung.
+func TestPersonLimit(t *testing.T) {
+	svc, _ := setup(t)
+	ctx := context.Background()
+	in := order.PlaceInput{TicketTypeID: 4, Quantity: 2}
+	var limited atomic.Int32
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			_, err := svc.Place(ctx, rina, in, "")
+			if errors.Is(err, order.ErrPersonLimit) {
+				limited.Add(1)
+			} else if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if limited.Load() != 2 {
+		t.Errorf("%d pesanan ditolak, seharusnya 2", limited.Load())
+	}
+	mine, _, _ := svc.ByUser(ctx, rina, 0, 10)
+	if err := svc.Cancel(ctx, mine[0].ID, rina); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Place(ctx, rina, in, ""); err != nil {
+		t.Errorf("sesudah membatalkan: %v", err)
 	}
 }
 

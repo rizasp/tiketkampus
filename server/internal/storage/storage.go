@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -115,4 +116,19 @@ func (s *S3) Peek(ctx context.Context, key string, n int64) ([]byte,
 	}
 	defer out.Body.Close()
 	return io.ReadAll(io.LimitReader(out.Body, n))
+}
+
+// Origin adalah skema dan host tempat browser mengambil berkas, untuk
+// Content-Security-Policy. Bentuknya bergantung pada penyedia, jadi
+// diambil dari URL bertanda tangan yang sesungguhnya.
+func (s *S3) Origin(ctx context.Context) (string, error) {
+	signed, err := s.PresignGet(ctx, "x", time.Minute)
+	if err != nil {
+		return "", err
+	}
+	u, err := url.Parse(signed)
+	if err != nil {
+		return "", err
+	}
+	return u.Scheme + "://" + u.Host, nil
 }

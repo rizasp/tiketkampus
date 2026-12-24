@@ -54,16 +54,21 @@ func CORS(origins []string) Middleware {
 // atau Origin dari browser (Subbab 9.3). Origin yang diizinkan CORS
 // juga harus dipercaya di sini; kalau tidak, CORS mengizinkan tetapi
 // perlindungan CSRF menolak.
-func CrossOrigin(trusted []string) (Middleware, error) {
+func CrossOrigin(trusted []string, deny http.HandlerFunc) (Middleware,
+	error) {
 	p := http.NewCrossOriginProtection()
 	for _, o := range trusted {
 		if err := p.AddTrustedOrigin(strings.TrimSpace(o)); err != nil {
 			return nil, err
 		}
 	}
-	p.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter,
-		r *http.Request) {
-		writeProblem(w, r, pForbidden, "Request lintas situs ditolak.")
-	}))
+	p.SetDenyHandler(deny)
 	return p.Handler, nil
+}
+
+// crossSite menjawab request lintas situs yang ditolak CrossOrigin.
+func (a *App) crossSite(w http.ResponseWriter, r *http.Request) {
+	a.security(r, "malicious_csrf", "from",
+		clip(r.Header.Get("Origin")))
+	writeProblem(w, r, pForbidden, "Request lintas situs ditolak.")
 }

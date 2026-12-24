@@ -116,6 +116,7 @@ export const en: Messages = {
     network: "The server cannot be reached. Check your connection.",
     timeout: "The server took too long to answer.",
     "sold-out": "Not enough tickets left.",
+    "person-limit": "At most four tickets of one type per person.",
     "sales-closed": "Sales have closed.",
     "not-found": "Not found.",
     "not-cancellable": "This order can no longer be cancelled.",

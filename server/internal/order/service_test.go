@@ -53,23 +53,26 @@ func TestSellable(t *testing.T) {
 	now := time.Date(2027, 2, 1, 19, 0, 0, 0, time.UTC)
 	later := now.Add(time.Hour)
 	tests := []struct {
-		name           string
-		starts         time.Time
-		left, quantity int
-		want           error
+		name                 string
+		starts               time.Time
+		left, held, quantity int
+		want                 error
 	}{
-		{"masih banyak", later, 120, 2, nil},
-		{"tepat habis", later, 2, 2, nil},
-		{"kurang satu", later, 1, 2, ErrSoldOut},
-		{"sudah habis", later, 0, 1, ErrSoldOut},
-		{"satu detik lagi mulai", now.Add(time.Second), 9, 1, nil},
-		{"tepat saat mulai", now, 9, 1, ErrSalesClosed},
-		{"sudah lewat", now.Add(-time.Hour), 9, 1, ErrSalesClosed},
-		{"lewat dan habis", now, 0, 1, ErrSalesClosed},
+		{"masih banyak", later, 120, 0, 2, nil},
+		{"tepat habis", later, 2, 0, 2, nil},
+		{"kurang satu", later, 1, 0, 2, ErrSoldOut},
+		{"sudah habis", later, 0, 0, 1, ErrSoldOut},
+		{"satu detik lagi mulai", now.Add(time.Second), 9, 0, 1, nil},
+		{"tepat saat mulai", now, 9, 0, 1, ErrSalesClosed},
+		{"sudah lewat", now.Add(-time.Hour), 9, 0, 1, ErrSalesClosed},
+		{"lewat dan habis", now, 0, 0, 1, ErrSalesClosed},
+		{"menggenapi jatah", later, 120, 3, 1, nil},
+		{"melebihi jatah", later, 120, 3, 2, ErrPersonLimit},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := sellable(tc.starts, now, tc.left, tc.quantity)
+			got := sellable(tc.starts, now, tc.left, tc.held,
+				tc.quantity)
 			if got != tc.want {
 				t.Errorf("sellable = %v, seharusnya %v", got, tc.want)
 			}

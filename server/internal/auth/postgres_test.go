@@ -2,6 +2,7 @@ package auth_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"testing"
 	"time"
@@ -20,13 +21,37 @@ func TestPostgresRepository(t *testing.T) {
 	s := auth.NewService(auth.NewPostgresRepository(pool), time.Now)
 
 	// Pengguna dari seed.sql dapat masuk dengan kata sandinya.
-	tok, u, err := s.Login(ctx, "ukm@musik.example",
-		"ukm-musik-rahasia-2027", "192.0.2.10")
+	ukm := auth.Attempt{Email: "ukm@musik.example",
+		Password: "ukm-musik-rahasia-2027", IP: "192.0.2.10"}
+	in, err := s.Login(ctx, ukm)
+	tok, u := in.Token, in.User
 	if err != nil || u.ID != 2 || u.Role != auth.Organizer {
 		t.Fatalf("Login = %+v, %v", u, err)
 	}
 	if got, err := s.Authenticate(ctx, tok); err != nil || got != u {
 		t.Errorf("Authenticate = %+v, %v", got, err)
+	}
+	// Perangkatnya dikenal, tetapi hanya untuk akun yang sama, dan
+	// hanya selama 180 hari.
+	repo := auth.NewPostgresRepository(pool)
+	hash := sha256.Sum256([]byte(in.Device))
+	for _, tc := range []struct {
+		email string
+		since time.Time
+		want  bool
+	}{
+		{"ukm@musik.example", time.Now().Add(-time.Hour), true},
+		{"rina@mhs.example", time.Now().Add(-time.Hour), false},
+		{"ukm@musik.example", time.Now().Add(time.Hour), false},
+	} {
+		known, err := repo.KnownDevice(ctx, hash[:], tc.email, tc.since)
+		if err != nil || known != tc.want {
+			t.Errorf("KnownDevice %+v = %v, %v", tc, known, err)
+		}
+	}
+	ukm.Device = in.Device
+	if again, err := s.Login(ctx, ukm); err != nil || again.Device != "" {
+		t.Errorf("login kedua: %+v, %v", again, err)
 	}
 	// Peran dibaca dari tabel users pada setiap request, jadi
 	// pencabutan peran berlaku seketika tanpa menunggu login ulang.
@@ -50,8 +75,8 @@ func TestPostgresRepository(t *testing.T) {
 	// Pembeli tamu Bab 8 (password_hash NULL) tidak dapat masuk.
 	pool.Exec(ctx, `INSERT INTO users (email, name)
 		VALUES ('tamu@mhs.example', 'Tamu')`)
-	if _, _, err := s.Login(ctx, "tamu@mhs.example",
-		"", "192.0.2.10"); !errors.Is(err, auth.ErrInvalidCredentials) {
+	_, err = s.Login(ctx, auth.Attempt{Email: "tamu@mhs.example"})
+	if !errors.Is(err, auth.ErrInvalidCredentials) {
 		t.Errorf("pengguna tamu: err = %v", err)
 	}
 

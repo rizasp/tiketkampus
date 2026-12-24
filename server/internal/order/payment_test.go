@@ -158,10 +158,12 @@ func TestQueue(t *testing.T) {
 	repo := order.NewPostgresRepository(pool)
 	ctx := t.Context()
 	in := order.PlaceInput{TicketTypeID: 5, Quantity: 4} // kuota 30
+	pool.Exec(ctx, `INSERT INTO users (email, name)
+		SELECT i || '@mhs.example', 'Pembeli' FROM generate_series(5, 9) i`)
 	var places []order.Request
-	for user := range 9 {
-		q, err := svc.Enqueue(ctx, 1+user%4, in, string(rune('a'+user)))
-		if err != nil || q.Position != user+1 {
+	for i := range 9 {
+		q, err := svc.Enqueue(ctx, 1+i, in, string(rune('a'+i)))
+		if err != nil || q.Position != i+1 {
 			t.Fatalf("masuk antrean: %+v, %v", q, err)
 		}
 		places = append(places, q)
@@ -191,7 +193,7 @@ func TestQueue(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		got, err := svc.Request(ctx, q.ID, 1+i%4)
+		got, err := svc.Request(ctx, q.ID, 1+i)
 		want := "succeeded"
 		if i >= 7 { // 7 x 4 = 28; dua kursi sisa tidak cukup
 			want = "failed"

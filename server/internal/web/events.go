@@ -166,6 +166,7 @@ func (a *App) managedEvent(w http.ResponseWriter, r *http.Request,
 	u auth.User) (event.Event, bool) {
 	e, ok := a.loadEvent(w, r)
 	if ok && !canManage(u, e) {
+		a.security(r, "authz_fail")
 		writeProblem(w, r, pNotFound, "Acara tidak ditemukan")
 		return event.Event{}, false
 	}

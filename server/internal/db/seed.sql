@@ -1,6 +1,6 @@
 -- Data awal untuk pengembangan. JANGAN dijalankan di produksi:
 -- semua data lama dihapus lebih dulu.
-TRUNCATE users, sessions, events, ticket_types, orders, tickets,
+TRUNCATE users, sessions, devices, events, ticket_types, orders, tickets,
     event_info, event_passages, assistant_answers,
     outbox, sent_emails RESTART IDENTITY CASCADE;
 

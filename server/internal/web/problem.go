@@ -32,6 +32,8 @@ var (
 	pSoldOut     = ProblemType{"sold-out", 409, "Tiket habis"}
 	pSalesClosed = ProblemType{"sales-closed", 409,
 		"Penjualan sudah ditutup"}
+	pPersonLimit = ProblemType{"person-limit", 409,
+		"Batas tiket per orang tercapai"}
 	pNotCancellable = ProblemType{"not-cancellable", 409,
 		"Pesanan tidak dapat dibatalkan"}
 	pNotPayable = ProblemType{"not-payable", 409,

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"tiketkampus/internal/outbound"
 	"tiketkampus/internal/outbox"
 )
 
@@ -27,7 +28,7 @@ type Service struct {
 func NewService(db *pgxpool.Pool, cfg Config, baseURL string,
 	now func() time.Time) *Service {
 	return &Service{db: db, cfg: cfg, baseURL: baseURL, now: now,
-		client: &http.Client{Timeout: 10 * time.Second}}
+		client: outbound.NewClient(10 * time.Second)}
 }
 
 // PublicKey dibutuhkan browser saat berlangganan.

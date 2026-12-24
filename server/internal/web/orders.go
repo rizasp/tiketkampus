@@ -82,6 +82,9 @@ func (a *App) placeError(w http.ResponseWriter, r *http.Request,
 			"ticket_type_id": "jenis tiket tidak ditemukan"})
 	case errors.Is(err, order.ErrSoldOut):
 		writeProblem(w, r, pSoldOut, "")
+	case errors.Is(err, order.ErrPersonLimit):
+		writeProblem(w, r, pPersonLimit, "Paling banyak "+
+			strconv.Itoa(order.MaxPerPerson)+" tiket sejenis per orang.")
 	case errors.Is(err, order.ErrSalesClosed):
 		writeProblem(w, r, pSalesClosed, "Acara sudah dimulai.")
 	default:

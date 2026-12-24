@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: API TiketKampus
-  version: 1.4.0
+  version: 1.5.0
   summary: Pemesanan tiket acara kampus.
   description: |
     API JSON untuk aplikasi web dan seluler TiketKampus.
@@ -424,6 +424,8 @@ paths:
         Kuota diperiksa dan dikurangi secara atomik. Kirim
         Idempotency-Key yang sama bila mengulang request yang
         responsnya tidak diterima: pesanan tidak akan dibuat dua kali.
+        Satu akun memegang paling banyak empat tiket sejenis
+        (.../person-limit), termasuk yang belum dibayar.
 
         Tiket yang ramai dijual lewat antrean: jawabannya 202 dan
         hasilnya diikuti di Location. Untuk tiket itu Prefer:
@@ -1233,7 +1235,7 @@ components:
     Conflict:
       description: >
         Bertentangan dengan keadaan resource: .../sold-out,
-        .../sales-closed, .../queue-only, .../not-payable,
+        .../person-limit, .../sales-closed, .../queue-only, .../not-payable,
         .../not-extendable, .../not-cancellable, atau .../email-taken.
       content:
         application/problem+json:

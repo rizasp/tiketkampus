@@ -4,6 +4,10 @@ import * as z from "zod";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+// Zod menyusun pemeriksanya dengan new Function(), yang dilarang CSP
+// kita (Subbab 19.12). Tanpa itu ia sedikit lebih lambat, tidak terasa.
+z.config({ jitless: true });
+
 export const MAX_PER_ORDER = 4;
 
 const itemSchema = z.object({

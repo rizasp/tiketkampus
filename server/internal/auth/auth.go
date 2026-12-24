@@ -37,6 +37,24 @@ var (
 	ErrTooManyAttempts    = errors.New("terlalu banyak percobaan gagal")
 )
 
+// Locked: percobaan login ditolak selama Wait. errors.Is mengenalinya
+// sebagai ErrTooManyAttempts.
+type Locked struct{ Wait time.Duration }
+
+func (Locked) Error() string        { return ErrTooManyAttempts.Error() }
+func (Locked) Is(target error) bool { return target == ErrTooManyAttempts }
+
+// Attempt adalah satu percobaan login. Device adalah isi cookie
+// perangkat, kosong bila browser ini belum pernah berhasil masuk.
+type Attempt struct{ Email, Password, IP, Device string }
+
+// Login adalah hasil login yang berhasil. Device terisi hanya bila
+// browsernya baru dikenal dan perlu diberi cookie.
+type Login struct {
+	User          User
+	Token, Device string
+}
+
 // ValidationError memuat pesan kesalahan per field masukan.
 type ValidationError map[string]string
 
@@ -64,6 +82,12 @@ type Repository interface {
 	TouchSession(ctx context.Context, tokenHash []byte,
 		now time.Time) error
 	DeleteSession(ctx context.Context, tokenHash []byte) error
+	// KnownDevice: apakah perangkat ini pernah masuk sebagai email,
+	// sesudah waktu since.
+	KnownDevice(ctx context.Context, deviceHash []byte, email string,
+		since time.Time) (bool, error)
+	AddDevice(ctx context.Context, deviceHash []byte, userID int,
+		now time.Time) error
 }
 
 type userKey struct{}

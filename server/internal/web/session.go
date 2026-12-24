@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"tiketkampus/internal/auth"
 )
@@ -14,19 +15,26 @@ import (
 // ini bila Secure, Path=/, dan tanpa Domain. Awalan itu tidak dapat
 // dipakai di http://localhost tanpa Secure, jadi saat pengembangan
 // namanya cukup "sesi".
-func (a *App) cookieName() string {
+func (a *App) cookieName() string { return a.hostCookie("sesi") }
+
+// deviceName: cookie perangkat menandai browser yang pernah berhasil
+// masuk (Subbab 19.7). Ia tidak memberi akses apa pun.
+func (a *App) deviceName() string { return a.hostCookie("perangkat") }
+
+func (a *App) hostCookie(name string) string {
 	if a.SecureCookie {
-		return "__Host-sesi"
+		return "__Host-" + name
 	}
-	return "sesi"
+	return name
 }
 
-func (a *App) setSessionCookie(w http.ResponseWriter, token string) {
+func (a *App) setCookie(w http.ResponseWriter, name, value string,
+	age time.Duration) {
 	http.SetCookie(w, &http.Cookie{
-		Name:     a.cookieName(),
-		Value:    token,
+		Name:     name,
+		Value:    value,
 		Path:     "/",
-		MaxAge:   int(auth.AbsoluteTimeout.Seconds()),
+		MaxAge:   int(age.Seconds()),
 		HttpOnly: true,
 		Secure:   a.SecureCookie,
 		SameSite: http.SameSiteLaxMode,
@@ -102,6 +110,7 @@ func (a *App) requireRole(h userHandler,
 				return
 			}
 		}
+		a.security(r, "authz_fail")
 		writeProblem(w, r, pForbidden, "Peran tidak mencukupi.")
 	})
 }
@@ -123,6 +132,7 @@ func (a *App) apiRegister(w http.ResponseWriter, r *http.Request) {
 	var verr auth.ValidationError
 	switch {
 	case err == nil:
+		a.security(r, "user_created", "user", u.ID)
 		writeJSON(w, http.StatusCreated, u)
 	case errors.As(err, &verr):
 		writeValidation(w, r, verr)
@@ -141,14 +151,21 @@ func (a *App) apiLogin(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in, "") {
 		return
 	}
-	ip := a.clientIP(r)
-	token, u, err := a.Auth.Login(r.Context(), in.Email, in.Password, ip)
+	try := auth.Attempt{Email: in.Email, Password: in.Password,
+		IP: a.clientIP(r)}
+	if c, err := r.Cookie(a.deviceName()); err == nil {
+		try.Device = c.Value
+	}
+	got, err := a.Auth.Login(r.Context(), try)
+	var locked auth.Locked
 	switch {
 	case errors.Is(err, auth.ErrInvalidCredentials):
+		a.security(r, "authn_login_fail", "account", account(in.Email))
 		unauthorized(w, r, "Email atau kata sandi salah.")
 		return
-	case errors.Is(err, auth.ErrTooManyAttempts):
-		secs := int(a.Auth.RetryAfter(in.Email, ip).Seconds()) + 1
+	case errors.As(err, &locked):
+		a.security(r, "authn_login_lock", "account", account(in.Email))
+		secs := int(locked.Wait.Seconds()) + 1
 		w.Header().Set("Retry-After", strconv.Itoa(secs))
 		writeProblem(w, r, pRateLimited,
 			"Terlalu banyak percobaan login; coba lagi nanti.")
@@ -157,6 +174,8 @@ func (a *App) apiLogin(w http.ResponseWriter, r *http.Request) {
 		a.serverError(w, r, err)
 		return
 	}
+	a.security(r, "authn_login_success", "user", got.User.ID,
+		"new_device", got.Device != "")
 	// Sesi lama di browser ini (bila ada) diakhiri: setiap login
 	// selalu menghasilkan token baru.
 	if c, err := r.Cookie(a.cookieName()); err == nil {
@@ -164,9 +183,12 @@ func (a *App) apiLogin(w http.ResponseWriter, r *http.Request) {
 			a.Log.Warn("sesi lama belum terhapus", "err", err)
 		}
 	}
-	a.setSessionCookie(w, token)
+	a.setCookie(w, a.cookieName(), got.Token, auth.AbsoluteTimeout)
+	if got.Device != "" {
+		a.setCookie(w, a.deviceName(), got.Device, auth.DeviceLifetime)
+	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusCreated, u)
+	writeJSON(w, http.StatusCreated, got.User)
 }
 
 func (a *App) apiLogout(w http.ResponseWriter, r *http.Request,

@@ -18,6 +18,7 @@ interface Fixtures {
   buatAcara: (quotas: Record<string, number>) => Promise<Acara>;
   akun: { email: string; password: string };
   masuk: Page; // halaman yang sudah login sebagai akun
+  csp: void; // otomatis: gagal bila browser memblokir sesuatu
 }
 
 export const test = base.extend<Fixtures, { db: pg.Pool }>({
@@ -48,6 +49,18 @@ export const test = base.extend<Fixtures, { db: pg.Pool }>({
       } };
     });
   },
+
+  csp: [async ({ page }, use) => {
+    const blocked: string[] = [];
+    await page.exposeFunction("diblokir", (why: string) => blocked.push(why));
+    await page.addInitScript(() => {
+      document.addEventListener("securitypolicyviolation", (e) =>
+        (window as unknown as { diblokir: (why: string) => void })
+          .diblokir(`${e.effectiveDirective} ${e.blockedURI} ${e.sample}`));
+    });
+    await use();
+    expect(blocked, "diblokir CSP").toEqual([]);
+  }, { auto: true }],
 
   akun: async ({ request }, use) => {
     const email = `${unique()}@mhs.example`;

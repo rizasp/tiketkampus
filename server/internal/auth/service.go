@@ -16,6 +16,8 @@ const (
 	IdleTimeout = 24 * time.Hour
 	// AbsoluteTimeout: sesi berakhir sejak login, dipakai atau tidak.
 	AbsoluteTimeout = 7 * 24 * time.Hour
+	// DeviceLifetime: selama ini sebuah browser tetap dikenal.
+	DeviceLifetime = 180 * 24 * time.Hour
 	// touchEvery membatasi penulisan last_seen_at ke basis data.
 	touchEvery = time.Minute
 
@@ -35,6 +37,7 @@ type Service struct {
 	now     func() time.Time
 	byEmail *limiter      // melindungi satu akun dari tebakan
 	byIP    *limiter      // membatasi satu alamat yang menebak banyak akun
+	byKnown *limiter      // jatah sendiri untuk perangkat yang dikenal
 	hashing chan struct{} // semafor: batasi hashing serentak
 	dummy   string        // hash palsu untuk email yang tidak ada
 }
@@ -45,6 +48,7 @@ func NewService(repo Repository, now func() time.Time) *Service {
 		now:     now,
 		byEmail: newLimiter(5, 15*time.Minute),
 		byIP:    newLimiter(50, time.Hour),
+		byKnown: newLimiter(5, 15*time.Minute),
 		// Setiap hashing argon2id memakai 19 MiB. Tanpa batas, seribu
 		// login serentak meminta 19 GB memori.
 		hashing: make(chan struct{}, runtime.GOMAXPROCS(0)),
@@ -121,65 +125,70 @@ func (s *Service) Register(ctx context.Context,
 
 // Login memeriksa kata sandi dan membuat sesi baru. Token yang
 // dikembalikan hanya dikirim ke klien; yang disimpan hanya hash-nya.
-// ip adalah alamat klien, untuk lapis pembatas kedua.
-func (s *Service) Login(ctx context.Context, email, password,
-	ip string) (string, User, error) {
-	email = normalizeEmail(email)
-	now := s.now()
-	if s.RetryAfter(email, ip) > 0 {
-		return "", User{}, ErrTooManyAttempts
+func (s *Service) Login(ctx context.Context, try Attempt) (Login, error) {
+	email, now := normalizeEmail(try.Email), s.now()
+	device := tokenHash(try.Device)
+	known, err := s.repo.KnownDevice(ctx, device, email,
+		now.Add(-DeviceLifetime))
+	if err != nil {
+		return Login{}, err
+	}
+	// Perangkat yang dikenal punya jatahnya sendiri. Tebakan orang lain,
+	// dari alamat yang sama sekalipun, tidak mengunci pemilik akun.
+	limits := []limit{{s.byEmail, email}, {s.byIP, try.IP}}
+	if known {
+		limits = []limit{{s.byKnown, email + " " + string(device)}}
+	}
+	if wait := longest(limits, now); wait > 0 {
+		return Login{}, Locked{wait}
 	}
 	u, hash, err := s.repo.UserByEmail(ctx, email)
 	if err != nil {
-		return "", User{}, err
+		return Login{}, err
 	}
 	if hash == "" {
 		// Email tidak ada (atau pembeli tamu tanpa kata sandi): tetap
 		// hitung satu hash agar waktu jawabnya sama dengan kata sandi
 		// salah, sehingga keberadaan akun tidak dapat ditebak.
-		if _, err := s.check(ctx, password, s.dummy); err != nil {
-			return "", User{}, err
+		hash = s.dummy
+	}
+	ok, err := s.check(ctx, try.Password, hash)
+	if err != nil {
+		return Login{}, err
+	}
+	if !ok || hash == s.dummy {
+		for _, l := range limits {
+			l.fail(l.key, now)
 		}
-		s.fail(email, ip, now)
-		return "", User{}, ErrInvalidCredentials
+		return Login{}, ErrInvalidCredentials
 	}
-	ok, err := s.check(ctx, password, hash)
-	if err != nil {
-		return "", User{}, err
-	}
-	if !ok {
-		s.fail(email, ip, now)
-		return "", User{}, ErrInvalidCredentials
-	}
-	// Hanya hitungan per email yang dihapus. Hitungan per IP tetap,
-	// agar penyerang tidak dapat "mengosongkannya" dengan sesekali
-	// login ke akunnya sendiri.
-	s.byEmail.success(email)
+	// Hitungan per IP tidak dihapus, agar penyerang tidak dapat
+	// "mengosongkannya" dengan sesekali login ke akunnya sendiri.
+	limits[0].success(limits[0].key)
 
-	token := rand.Text() // 130 bit acak, base32
-	err = s.repo.CreateSession(ctx, tokenHash(token), u.ID, now,
+	got := Login{User: u, Token: rand.Text()} // 130 bit acak, base32
+	err = s.repo.CreateSession(ctx, tokenHash(got.Token), u.ID, now,
 		now.Add(AbsoluteTimeout))
-	if err != nil {
-		return "", User{}, err
+	if err == nil && !known {
+		got.Device = rand.Text()
+		err = s.repo.AddDevice(ctx, tokenHash(got.Device), u.ID, now)
 	}
-	return token, u, nil
+	return got, err
 }
 
-func (s *Service) fail(email, ip string, now time.Time) {
-	s.byEmail.fail(email, now)
-	s.byIP.fail(ip, now)
+// limit adalah satu pembatas beserta kunci yang dihitungnya.
+type limit struct {
+	*limiter
+	key string
 }
 
-// RetryAfter memberi tahu berapa lama lagi pasangan email dan IP ini
-// boleh mencoba login; nol berarti tidak sedang diblokir.
-func (s *Service) RetryAfter(email, ip string) time.Duration {
-	now := s.now()
+// longest: berapa lama lagi login ditolak; nol berarti boleh.
+func longest(limits []limit, now time.Time) time.Duration {
 	var wait time.Duration
-	if b, until := s.byEmail.blocked(normalizeEmail(email), now); b {
-		wait = until.Sub(now)
-	}
-	if b, until := s.byIP.blocked(ip, now); b && until.Sub(now) > wait {
-		wait = until.Sub(now)
+	for _, l := range limits {
+		if blocked, until := l.blocked(l.key, now); blocked {
+			wait = max(wait, until.Sub(now))
+		}
 	}
 	return wait
 }

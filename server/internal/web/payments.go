@@ -63,6 +63,7 @@ func (a *App) apiPaymentWebhook(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<16))
 	if err != nil || a.Payment.Secret == "" ||
 		a.Payment.Verify(r.Header, body, time.Now()) != nil {
+		a.security(r, "payment_signature_fail")
 		writeProblem(w, r, pForbidden, "Tanda tangan tidak sah.")
 		return
 	}

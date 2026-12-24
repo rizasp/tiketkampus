@@ -13,11 +13,12 @@ type MemoryRepository struct {
 	users    []User
 	hashes   map[string]string // email -> hash
 	sessions map[string]Session
+	devices  map[string]int // hash perangkat -> ID pengguna
 }
 
 func NewMemoryRepository() *MemoryRepository {
 	return &MemoryRepository{hashes: map[string]string{},
-		sessions: map[string]Session{}}
+		sessions: map[string]Session{}, devices: map[string]int{}}
 }
 
 // AddUser menambah pengguna dengan peran tertentu (untuk test).
@@ -93,5 +94,21 @@ func (m *MemoryRepository) DeleteSession(_ context.Context,
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.sessions, string(h))
+	return nil
+}
+
+func (m *MemoryRepository) KnownDevice(_ context.Context, h []byte,
+	email string, _ time.Time) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	id, ok := m.devices[string(h)]
+	return ok && m.users[id-1].Email == email, nil
+}
+
+func (m *MemoryRepository) AddDevice(_ context.Context, h []byte,
+	userID int, _ time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.devices[string(h)] = userID
 	return nil
 }

@@ -8,6 +8,11 @@ import (
 // MaxPerOrder adalah jumlah tiket maksimum dalam satu pesanan.
 const MaxPerOrder = 4
 
+// MaxPerPerson adalah jumlah tiket sejenis yang boleh dipegang satu
+// akun, lunas atau belum. Tanpa ini satu akun dapat menahan seluruh
+// kuota tanpa membayar (Subbab 19.1).
+const MaxPerPerson = 4
+
 type Service struct {
 	repo Repository
 	now  func() time.Time
@@ -67,12 +72,15 @@ func validate(in PlaceInput) error {
 	return nil
 }
 
-// sellable memutuskan apakah quantity tiket masih boleh dijual. Fungsi
-// ini murni: yang membaca dan mengunci sisa kuota adalah repository.
-func sellable(startsAt, now time.Time, left, quantity int) error {
+// sellable memutuskan apakah quantity tiket boleh dijual kepada orang
+// yang sudah memegang held tiket sejenis. Fungsi ini murni: yang membaca
+// dan mengunci datanya adalah repository.
+func sellable(startsAt, now time.Time, left, held, quantity int) error {
 	switch {
 	case !startsAt.After(now):
 		return ErrSalesClosed
+	case held+quantity > MaxPerPerson:
+		return ErrPersonLimit
 	case left < quantity:
 		return ErrSoldOut
 	}

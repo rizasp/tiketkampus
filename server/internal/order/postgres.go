@@ -73,7 +73,7 @@ func (r *PostgresRepository) place(ctx context.Context, userID int,
 	err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
 		// 1. Kunci baris jenis tiket. Transaksi lain yang memesan
 		//    jenis yang sama menunggu di sini sampai kita selesai.
-		var left int
+		var left, held int
 		var expires time.Time
 		err := tx.QueryRow(ctx, `SELECT t.price, t.quota - t.sold,
 			t.name, e.id, e.title, e.venue, e.starts_at
@@ -87,7 +87,16 @@ func (r *PostgresRepository) place(ctx context.Context, userID int,
 		case err != nil:
 			return err
 		}
-		if err := sellable(o.Event.StartsAt, now, left,
+		// Dihitung sesudah kunci didapat: dua pesanan bersamaan dari
+		// orang yang sama tidak dapat sama-sama lolos.
+		err = tx.QueryRow(ctx, `SELECT coalesce(sum(quantity), 0)
+			FROM orders WHERE user_id = $1 AND ticket_type_id = $2
+			AND status IN ('pending', 'paid')`, userID, in.TicketTypeID).
+			Scan(&held)
+		if err != nil {
+			return err
+		}
+		if err := sellable(o.Event.StartsAt, now, left, held,
 			in.Quantity); err != nil {
 			return err
 		}

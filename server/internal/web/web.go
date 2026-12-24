@@ -22,23 +22,27 @@ var assets embed.FS
 
 // App menyatukan dependensi yang dibutuhkan handler.
 type App struct {
-	Events       *event.Service
-	Orders       *order.Service
-	Auth         *auth.Service
-	Posters      PosterStore        // nil = fitur poster dimatikan
-	Dashboard    http.Handler       // endpoint GraphQL; nil = dimatikan
-	Stock        *stock.Hub         // nil = siaran stok dimatikan
-	Push         PushService        // nil = pengingat dimatikan
-	Assistant    *assistant.Service // nil = asisten dimatikan
-	Payments     PaymentStore
-	Payment      payment.Config // URL kosong = pembayaran dimatikan
-	Limiter      *RateLimiter   // nil = tanpa batas laju
-	CORSOrigins  []string       // origin lain yang boleh memanggil API
-	BaseURL      string         // alamat publik untuk canonical
-	Log          *slog.Logger
-	WebDir       string // bila tidak kosong, disajikan di /app/
-	SecureCookie bool   // true di produksi (HTTPS)
-	BehindProxy  bool   // alamat klien dibaca dari X-Forwarded-For
+	Events      *event.Service
+	Orders      *order.Service
+	Auth        *auth.Service
+	Posters     PosterStore        // nil = fitur poster dimatikan
+	Dashboard   http.Handler       // endpoint GraphQL; nil = dimatikan
+	Stock       *stock.Hub         // nil = siaran stok dimatikan
+	Push        PushService        // nil = pengingat dimatikan
+	Assistant   *assistant.Service // nil = asisten dimatikan
+	Payments    PaymentStore
+	Payment     payment.Config // URL kosong = pembayaran dimatikan
+	Limiter     *RateLimiter   // nil = tanpa batas laju
+	Guests      *RateLimiter   // per alamat IP, untuk tamu; nil = tanpa
+	CORSOrigins []string       // origin lain yang boleh memanggil API
+	BaseURL     string         // alamat publik untuk canonical
+	FilesOrigin string         // origin poster untuk CSP, atau ""
+	// SecurityContact ditulis di security.txt, mis. mailto:...
+	SecurityContact string
+	Log             *slog.Logger
+	WebDir          string // bila tidak kosong, disajikan di /app/
+	SecureCookie    bool   // true di produksi (HTTPS)
+	BehindProxy     bool   // alamat klien dibaca dari X-Forwarded-For
 }
 
 // PaymentStore mencatat kabar pembayaran, sekali untuk setiap ID.
@@ -73,7 +77,7 @@ func (a *App) Handler() http.Handler {
 		a.requireRole(a.apiSetPoster, staff...))
 
 	// Akun dan sesi
-	mux.HandleFunc("POST /api/v1/users", a.apiRegister)
+	mux.HandleFunc("POST /api/v1/users", a.perIP(a.apiRegister))
 	mux.HandleFunc("GET /api/v1/users/me", a.requireUser(a.apiMe))
 	mux.HandleFunc("POST /api/v1/sessions", a.apiLogin)
 	mux.HandleFunc("DELETE /api/v1/sessions/current",
@@ -138,16 +142,18 @@ func (a *App) Handler() http.Handler {
 		w.Write([]byte("ok\n"))
 	})
 	mux.HandleFunc("GET /version", serveVersion)
+	mux.HandleFunc("POST /csp-reports", a.perIP(a.cspReport))
+	mux.HandleFunc("GET /.well-known/security.txt", a.securityTxt)
 	if a.WebDir != "" {
 		mux.Handle("GET /app/", http.StripPrefix("/app",
 			spa(os.DirFS(a.WebDir))))
 		mux.HandleFunc("GET /app/event.html", oldEventPage)
 	}
 
-	csrf, err := CrossOrigin(a.CORSOrigins)
+	csrf, err := CrossOrigin(a.CORSOrigins, a.crossSite)
 	if err != nil {
 		panic(err) // origin sudah divalidasi config.Load
 	}
-	return Chain(mux, RequestID, Logging(a.Log), Recover(a.Log),
-		CORS(a.CORSOrigins), csrf, a.loadUser, a.rateLimit)
+	return Chain(mux, RequestID, Logging(a.Log), a.secureHeaders,
+		Recover(a.Log), CORS(a.CORSOrigins), csrf, a.loadUser, a.rateLimit)
 }

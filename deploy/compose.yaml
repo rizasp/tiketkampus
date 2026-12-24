@@ -3,11 +3,12 @@ name: tiketkampus
 x-app: &app
   image: ${IMAGE:?dijalankan lewat pasang.sh}
   env_file: .env
-  environment:
+  environment: &env
     TIKET_ENV: production
     TIKET_BEHIND_PROXY: "1" # port 8080 hanya terbuka untuk Caddy
+    # Peran ini hanya mengubah isi tabel, bukan skema (Subbab 19.5).
     TIKET_DATABASE_URL: >-
-      postgres://tiket:${DB_PASSWORD:?isi di .env}@db/tiketkampus
+      postgres://tiket_app:${APP_DB_PASSWORD:?isi di .env}@db/tiketkampus
     TIKET_AMQP_URL: amqp://tiket:${AMQP_PASSWORD:?isi di .env}@rabbitmq/
   restart: unless-stopped
 services:
@@ -29,6 +30,11 @@ services:
   migrate: # dijalankan pasang.sh, tidak ikut "up"
     <<: *app
     command: migrate
+    environment: # satu-satunya yang masuk sebagai pemilik basis data
+      <<: *env
+      TIKET_APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      TIKET_DATABASE_URL: >-
+        postgres://tiket:${DB_PASSWORD:?isi di .env}@db/tiketkampus
     restart: "no"
     profiles: [alat]
     depends_on:

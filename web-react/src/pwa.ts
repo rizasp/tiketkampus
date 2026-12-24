@@ -8,10 +8,27 @@ export function applyUpdate(): void {
   useUpdate.getState().waiting?.postMessage("activate");
 }
 
+interface SwPolicy { createScriptURL(url: string): string }
+declare global { // belum ada di tipe bawaan TypeScript
+  interface Window {
+    trustedTypes?: { createPolicy(name: string, rules: SwPolicy): SwPolicy };
+  }
+}
+
+// CSP menolak string biasa sebagai alamat skrip (Trusted Types, Subbab
+// 19.4). Kebijakan "sw" hanya meloloskan satu alamat ini.
+const script = `${import.meta.env.BASE_URL}sw.js`;
+const policy = window.trustedTypes?.createPolicy("sw", {
+  createScriptURL: (url) => {
+    if (url !== script) throw new TypeError(`bukan service worker: ${url}`);
+    return url;
+  },
+});
+
 export async function registerServiceWorker(): Promise<void> {
   if (!("serviceWorker" in navigator)) return;
   const registration = await navigator.serviceWorker.register(
-    `${import.meta.env.BASE_URL}sw.js`);
+    policy?.createScriptURL(script) ?? script);
 
   const offer = () => useUpdate.setState({ waiting: registration.waiting });
   offer(); // mungkin sudah menunggu sejak kunjungan lalu

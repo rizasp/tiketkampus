@@ -85,6 +85,7 @@ func (r *PostgresRepository) Request(ctx context.Context, id string,
 // reasons memetakan penolakan ke jenis masalah di API (Subbab 10.4).
 var reasons = map[error]string{
 	ErrSoldOut: "sold-out", ErrSalesClosed: "sales-closed",
+	ErrPersonLimit:        "person-limit",
 	ErrTicketTypeNotFound: "not-found", ErrKeyReused: "conflict",
 }
 

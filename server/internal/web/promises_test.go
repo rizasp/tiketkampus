@@ -87,6 +87,7 @@ func TestPromises(t *testing.T) {
 	})
 	busy := start(func(a *App) {
 		a.Limiter, a.Assistant = &RateLimiter{}, &assistant.Service{}
+		a.Guests = &RateLimiter{}
 	})
 	off := start(func(a *App) {
 		a.Posters, a.Push, a.Payment.URL = nil, nil, ""

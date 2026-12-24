@@ -1,4 +1,4 @@
-// TiketKampus — langkah 13 (Bab 18): pipeline CI/CD.
+// TiketKampus — langkah 14 (Bab 19): pengerasan.
 //
 //	tiketkampus           menjalankan migrasi lalu server
 //	tiketkampus worker    mengerjakan antrean: e-tiket, war tiket, dll.
@@ -101,7 +101,11 @@ func run() error {
 	log.Info("migrasi selesai", "baru", applied)
 	switch cmd {
 	case "migrate":
-		return nil
+		if cfg.AppDBPassword == "" {
+			return nil
+		}
+		log.Info("menyiapkan peran tiket_app")
+		return db.AppRole(context.Background(), pool, cfg.AppDBPassword)
 	case "seed":
 		if cfg.Env == "production" {
 			return errors.New("seed menolak berjalan di produksi")
@@ -154,17 +158,27 @@ func run() error {
 		// Cadangan lima detik untuk lonjakan singkat (mis. war tiket).
 		Limiter: &web.RateLimiter{Rate: rate.Limit(cfg.RateLimit),
 			Burst: max(1, int(5*cfg.RateLimit))},
+		// Pendaftaran akun, per alamat IP: longgar untuk Wi-Fi kampus.
+		Guests: &web.RateLimiter{Rate: rate.Limit(cfg.RateLimit / 4),
+			Burst: max(1, int(25*cfg.RateLimit))},
 		CORSOrigins:  cfg.CORSOrigins,
 		BaseURL:      cfg.BaseURL,
 		Log:          log,
 		WebDir:       cfg.WebDir,
 		SecureCookie: cfg.Env == "production",
 		BehindProxy:  cfg.BehindProxy,
+
+		SecurityContact: cfg.SecurityContact,
 	}
 	app.Dashboard = graph.NewHandler(dashboard.NewRepository(pool),
 		cfg.Env == "production", log)
 	if cfg.S3.Bucket != "" {
-		app.Posters = storage.NewS3(cfg.S3)
+		files := storage.NewS3(cfg.S3)
+		app.Posters = files
+		app.FilesOrigin, err = files.Origin(context.Background())
+		if err != nil {
+			return err
+		}
 	} else {
 		log.Warn("TIKET_S3_BUCKET kosong: fitur poster dimatikan")
 	}

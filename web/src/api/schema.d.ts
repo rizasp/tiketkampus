@@ -236,7 +236,7 @@ export interface paths {
         put?: never;
         /**
          * Pesan tiket
-         * @description Kuota diperiksa dan dikurangi secara atomik. Kirim Idempotency-Key yang sama bila mengulang request yang responsnya tidak diterima: pesanan tidak akan dibuat dua kali.
+         * @description Kuota diperiksa dan dikurangi secara atomik. Kirim Idempotency-Key yang sama bila mengulang request yang responsnya tidak diterima: pesanan tidak akan dibuat dua kali. Satu akun memegang paling banyak empat tiket sejenis (.../person-limit), termasuk yang belum dibayar.
          *     Tiket yang ramai dijual lewat antrean: jawabannya 202 dan hasilnya diikuti di Location. Untuk tiket itu Prefer: respond-async dan Idempotency-Key wajib; tanpa keduanya jawabannya 409 (.../queue-only). Tiket lain mengabaikan Prefer.
          */
         post: operations["placeOrder"];
@@ -799,7 +799,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Bertentangan dengan keadaan resource: .../sold-out, .../sales-closed, .../queue-only, .../not-payable, .../not-extendable, .../not-cancellable, atau .../email-taken. */
+        /** @description Bertentangan dengan keadaan resource: .../sold-out, .../person-limit, .../sales-closed, .../queue-only, .../not-payable, .../not-extendable, .../not-cancellable, atau .../email-taken. */
         Conflict: {
             headers: {
                 [name: string]: unknown;

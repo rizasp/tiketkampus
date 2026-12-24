@@ -56,6 +56,7 @@ func run(ctx context.Context) error {
 	for k, v := range map[string]string{
 		"TIKET_ADDR": "127.0.0.1:8180", "TIKET_BASE_URL": base,
 		"TIKET_WEB_DIR":        "../web-react/dist",
+		"TIKET_RATE_LIMIT":     "20", // semua test dari satu alamat
 		"TIKET_DATABASE_URL":   database,
 		"TIKET_AMQP_URL":       queue,
 		"TIKET_SMTP_ADDR":      smtp,

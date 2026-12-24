@@ -33,6 +33,8 @@ type Config struct {
 	CORSOrigins     []string       // mis. http://localhost:5173
 	BaseURL         string         // alamat publik, tanpa / di akhir
 	RateLimit       float64        // perubahan data per detik, per orang
+	SecurityContact string         // mis. mailto:keamanan@kampus.example
+	AppDBPassword   string         // kata sandi peran tiket_app (migrate)
 	BehindProxy     bool           // hanya bila semua request lewat proxy kita
 }
 
@@ -137,6 +139,11 @@ func Load(getenv func(string) string) (Config, error) {
 		&c.RateLimit)
 	if err != nil || c.RateLimit <= 0 {
 		return c, fmt.Errorf("TIKET_RATE_LIMIT: per detik, mis. 2")
+	}
+	c.AppDBPassword = getenv("TIKET_APP_DB_PASSWORD")
+	if c.SecurityContact = getenv("TIKET_SECURITY_CONTACT"); strings.
+		ContainsAny(c.SecurityContact, "\r\n") {
+		return c, fmt.Errorf("TIKET_SECURITY_CONTACT: satu baris saja")
 	}
 	c.BehindProxy = getenv("TIKET_BEHIND_PROXY") == "1"
 	c.AMQPURL = getenv("TIKET_AMQP_URL")

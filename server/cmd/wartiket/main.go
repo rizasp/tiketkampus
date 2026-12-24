@@ -5,6 +5,9 @@
 //
 //	go run ./cmd/wartiket -n 500 -type 5
 //
+// Sejak Bab 19 pendaftaran dibatasi per alamat IP. Untuk simulasi ini,
+// nyalakan server dengan TIKET_RATE_LIMIT=1000.
+//
 // Bila jenis tiketnya dijual lewat antrean (Bab 15), setiap pembeli
 // mengikuti gilirannya sampai mendapat hasil.
 package main
