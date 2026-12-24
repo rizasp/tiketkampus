@@ -90,7 +90,8 @@ func (a *App) apiPaymentWebhook(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if refund {
-			a.Log.Warn("pembayaran harus dikembalikan", "payment", id,
+			a.Log.WarnContext(r.Context(),
+				"pembayaran harus dikembalikan", "payment", id,
 				"order", in.Data.OrderID)
 		}
 	}

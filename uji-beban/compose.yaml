@@ -16,8 +16,17 @@ services:
   migrate: *app
   proxy:
     cpuset: "0,1"
-    environment: { SITE: ":80" }
+    # Jaringan Docker berperan sebagai alamat CDN.
+    environment: { SITE: ":80", CDN_RANGES: private_ranges }
   rabbitmq: { cpuset: "3" }
+  redis: { cpuset: "2" }
+  cdn: # hanya dengan --profile cdn; k6 memakai URL=http://cdn
+    image: nginx:1-alpine
+    cpuset: "3"
+    ulimits: { nofile: 20000 }
+    volumes: ["../uji-beban/cdn/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    depends_on: [proxy]
+    profiles: [cdn]
   db:
     cpuset: "2"
     command: -c shared_preload_libraries=pg_stat_statements

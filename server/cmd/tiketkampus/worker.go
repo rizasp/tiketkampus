@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -13,7 +14,9 @@ import (
 	"tiketkampus/internal/broker"
 	"tiketkampus/internal/config"
 	"tiketkampus/internal/eticket"
+	"tiketkampus/internal/observe"
 	"tiketkampus/internal/order"
+	"tiketkampus/internal/outbox"
 	"tiketkampus/internal/push"
 	"tiketkampus/internal/worker"
 )
@@ -30,6 +33,17 @@ func runWorker(ctx context.Context, cfg config.Config,
 	if cfg.Assistant.Chat.BaseURL != "" {
 		w.Search = newSearch(cfg, pool)
 	}
+	observe.Gauge("tiket_outbox_oldest_seconds",
+		"Umur pesan tertua yang belum sampai ke broker.",
+		func() float64 {
+			ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+			defer cancel()
+			_, oldest, err := outbox.Backlog(ctx, pool)
+			if err != nil {
+				return math.NaN() // tidak tahu berbeda dengan nol
+			}
+			return oldest
+		})
 	w.Run(ctx)
 	log.Info("worker berhenti dengan bersih")
 }

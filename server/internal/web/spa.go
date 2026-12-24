@@ -15,6 +15,11 @@ var spaRoutes = []string{"/{$}", "/events/{id}", "/cart", "/checkout",
 	"/login", "/tickets", "/assistant", "/account",
 	"/erased"}
 
+// shellCache: browser selalu menanyakan index.html lagi, CDN boleh
+// menjawabnya selama sepuluh detik. Sesudah deploy, halaman lama masih
+// menunjuk berkas assets/ lama yang juga masih ada di CDN.
+const shellCache = "public, max-age=0, s-maxage=10"
+
 // spa menyajikan hasil build web-react. Berkas dikirim apa adanya; rute
 // yang dikenal router mendapat index.html; sisanya index.html juga,
 // tetapi dengan kode 404.
@@ -59,7 +64,7 @@ func spa(dist fs.FS) http.Handler {
 				return
 			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("Cache-Control", shellCache)
 			w.WriteHeader(status)
 			w.Write(page)
 		}

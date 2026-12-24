@@ -1,4 +1,4 @@
-// TiketKampus — langkah 16 (Bab 21): kinerja.
+// TiketKampus — langkah 17 (Bab 22): cache dan pemantauan.
 //
 //	tiketkampus           menjalankan migrasi lalu server
 //	tiketkampus worker    mengerjakan antrean: e-tiket, war tiket, dll.
@@ -29,15 +29,18 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/redis/go-redis/v9"
 	"golang.org/x/time/rate"
 
 	"tiketkampus/internal/auth"
+	"tiketkampus/internal/cache"
 	"tiketkampus/internal/config"
 	"tiketkampus/internal/dashboard"
 	"tiketkampus/internal/db"
 	"tiketkampus/internal/debug"
 	"tiketkampus/internal/event"
 	"tiketkampus/internal/graph"
+	"tiketkampus/internal/observe"
 	"tiketkampus/internal/order"
 	"tiketkampus/internal/privacy"
 	"tiketkampus/internal/push"
@@ -88,7 +91,7 @@ func run() error {
 	if cfg.Env == "production" {
 		h = slog.NewJSONHandler(os.Stdout, opts) // mudah diolah mesin
 	}
-	log := slog.New(h)
+	log := slog.New(observe.LogHandler{Handler: h})
 
 	switch cmd {
 	case "mati":
@@ -98,6 +101,22 @@ func run() error {
 			return err
 		}
 	}
+
+	// Dipasang sebelum basis data dibuka, supaya query-nya ikut terekam.
+	service := "tiketkampus-" + cmd
+	flush, err := observe.Tracing(context.Background(), service,
+		web.Commit, cfg.TraceURL, cfg.TraceRatio)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(),
+			3*time.Second)
+		defer cancel()
+		if err := flush(ctx); err != nil {
+			log.Warn("sisa trace tidak terkirim", "err", err)
+		}
+	}()
 
 	pool, err := db.Open(context.Background(), cfg.DatabaseURL)
 	if err != nil {
@@ -143,6 +162,14 @@ func run() error {
 	// sinyal yang dikirim systemd, Docker, dan Kubernetes saat berhenti.
 	ctx, stop := signal.NotifyContext(context.Background(),
 		os.Interrupt, syscall.SIGTERM)
+	if cfg.MetricsAddr != "" && (cmd == "serve" || cmd == "worker") {
+		observe.Build(web.Commit)
+		observe.Pool(pool)
+		if err := observe.Serve(ctx, cfg.MetricsAddr, log); err != nil {
+			stop()
+			return err
+		}
+	}
 	switch cmd {
 	case "indeks":
 		defer stop()
@@ -173,10 +200,22 @@ func run() error {
 		background.Go(func() { debug.Serve(ctx, l, log) })
 	}
 
+	observe.Gauge("tiket_stock_watchers", "Penonton siaran stok.",
+		func() float64 { return float64(hub.Count()) })
+
+	var shared *redis.Client
+	var events event.Repository = event.NewPostgresRepository(pool)
+	if cfg.RedisURL != "" {
+		if shared, err = cache.Open(cfg.RedisURL); err != nil {
+			return fmt.Errorf("TIKET_REDIS_URL: %w", err)
+		}
+		defer func() { _ = shared.Close() }()
+		events = event.NewCached(events, shared)
+	}
+
 	// Perakitan lapisan: repository → service → handler.
 	app := &web.App{
-		Events: event.NewService(event.NewPostgresRepository(pool),
-			time.Now),
+		Events:   event.NewService(events, time.Now),
 		Orders:   order.NewService(orders, time.Now),
 		Payments: orders,
 		Privacy:  &privacy.Service{DB: pool},
@@ -185,10 +224,12 @@ func run() error {
 		Auth: auth.NewService(auth.NewPostgresRepository(pool),
 			time.Now),
 		// Cadangan lima detik untuk lonjakan singkat (mis. war tiket).
-		Limiter: &web.RateLimiter{Rate: rate.Limit(cfg.RateLimit),
+		Limiter: &web.RateLimiter{Shared: shared, Name: "orang",
+			Rate:  rate.Limit(cfg.RateLimit),
 			Burst: max(1, int(5*cfg.RateLimit))},
 		// Pendaftaran akun, per alamat IP: longgar untuk Wi-Fi kampus.
-		Guests: &web.RateLimiter{Rate: rate.Limit(cfg.RateLimit / 4),
+		Guests: &web.RateLimiter{Shared: shared, Name: "alamat",
+			Rate:  rate.Limit(cfg.RateLimit / 4),
 			Burst: max(1, int(25*cfg.RateLimit))},
 		CORSOrigins:  cfg.CORSOrigins,
 		BaseURL:      cfg.BaseURL,

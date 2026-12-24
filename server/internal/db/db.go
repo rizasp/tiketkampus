@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"time"
 
+	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -29,6 +30,10 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 		return nil, fmt.Errorf("TIKET_DATABASE_URL: %w", err)
 	}
 	cfg.MaxConnLifetime = 30 * time.Minute
+	// Setiap query menjadi span bila request-nya sedang direkam. Yang
+	// ikut hanya teks SQL-nya; nilai parameternya data orang.
+	cfg.ConnConfig.Tracer = otelpgx.NewTracer(
+		otelpgx.WithDisableConnectionDetailsInAttributes())
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, err

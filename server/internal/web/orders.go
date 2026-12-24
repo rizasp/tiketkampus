@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"tiketkampus/internal/auth"
+	"tiketkampus/internal/observe"
 	"tiketkampus/internal/order"
 )
 
@@ -56,6 +57,7 @@ func (a *App) apiPlaceOrder(w http.ResponseWriter, r *http.Request,
 	}
 	// Jenis tiket yang tidak dikenal ditolak Place dengan rinciannya.
 	o, err := a.Orders.Place(r.Context(), u.ID, in, key)
+	observe.Orders.WithLabelValues(orderResult(o, err)).Inc()
 	if err != nil {
 		a.placeError(w, r, err)
 		return
@@ -65,6 +67,25 @@ func (a *App) apiPlaceOrder(w http.ResponseWriter, r *http.Request,
 	}
 	w.Header().Set("Location", fmt.Sprintf("/api/v1/orders/%d", o.ID))
 	writeJSON(w, http.StatusCreated, o)
+}
+
+// orderResult menamai hasil sebuah percobaan untuk metrik.
+func orderResult(o order.Order, err error) string {
+	switch {
+	case o.Replayed:
+		return "ulang"
+	case err == nil:
+		return "berhasil"
+	case errors.Is(err, order.ErrSoldOut):
+		return "habis"
+	case errors.Is(err, order.ErrPersonLimit),
+		errors.Is(err, order.ErrSalesClosed),
+		errors.Is(err, order.ErrKeyReused),
+		errors.Is(err, order.ErrTicketTypeNotFound),
+		errors.As(err, new(order.ValidationError)):
+		return "ditolak"
+	}
+	return "gagal"
 }
 
 // placeError menerjemahkan penolakan pesanan menjadi problem+json.

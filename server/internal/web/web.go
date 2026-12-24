@@ -168,7 +168,7 @@ func (a *App) Handler() http.Handler {
 	if err != nil {
 		panic(err) // origin sudah divalidasi config.Load
 	}
-	return Chain(mux, RequestID, Logging(a.Log, a.clientIP),
-		a.secureHeaders, Recover(a.Log), CORS(a.CORSOrigins), csrf,
-		a.loadUser, a.rateLimit)
+	return Chain(mux, a.observed(mux), a.secureHeaders,
+		Recover(a.Log), CORS(a.CORSOrigins), csrf, a.loadUser,
+		a.rateLimit)
 }

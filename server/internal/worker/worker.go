@@ -10,12 +10,14 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/sync/errgroup"
 
 	"tiketkampus/internal/assistant"
 	"tiketkampus/internal/broker"
 	"tiketkampus/internal/eticket"
 	"tiketkampus/internal/event"
+	"tiketkampus/internal/observe"
 	"tiketkampus/internal/order"
 	"tiketkampus/internal/outbox"
 	"tiketkampus/internal/privacy"
@@ -167,14 +169,22 @@ func (w *Worker) logged(c consumer) func(context.Context,
 	broker.Message) error {
 	return func(ctx context.Context, m broker.Message) error {
 		start := time.Now()
+		// Trace-nya dilanjutkan dari request yang melahirkan pesan ini.
+		ctx, span := observe.Start(observe.Resume(ctx, m.Trace),
+			"antrean "+c.Name, trace.WithSpanKind(trace.SpanKindConsumer))
 		err := c.handle(ctx, m)
+		observe.End(span, err)
+		lasted, result := time.Since(start), "selesai"
 		log := w.Log.With("antrean", c.Name, "pesan", m.ID,
-			"percobaan", m.Tries+1, "lama", time.Since(start))
+			"percobaan", m.Tries+1, "lama", lasted)
 		if err != nil {
-			log.Warn("pekerjaan gagal", "err", err)
+			result = "gagal"
+			log.WarnContext(ctx, "pekerjaan gagal", "err", err)
 		} else {
-			log.Info("pekerjaan selesai")
+			log.InfoContext(ctx, "pekerjaan selesai")
 		}
+		observe.Jobs.WithLabelValues(c.Name, result).
+			Observe(lasted.Seconds())
 		return err
 	}
 }

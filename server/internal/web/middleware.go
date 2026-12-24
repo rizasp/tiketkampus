@@ -1,12 +1,8 @@
 package web
 
 import (
-	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"log/slog"
 	"net/http"
-	"time"
 )
 
 // Middleware membungkus sebuah handler dan menghasilkan handler baru.
@@ -18,27 +14,6 @@ func Chain(h http.Handler, mws ...Middleware) http.Handler {
 		h = mws[i](h)
 	}
 	return h
-}
-
-type ctxKey struct{}
-
-// RequestID memberi setiap request sebuah ID acak dan mengirimkannya
-// kembali di header respons agar mudah dicari di log.
-func RequestID(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		b := make([]byte, 8)
-		_, _ = rand.Read(b) // sejak Go 1.24 tidak pernah gagal
-		id := hex.EncodeToString(b)
-		w.Header().Set("X-Request-Id", id)
-		ctx := context.WithValue(r.Context(), ctxKey{}, id)
-		next.ServeHTTP(w, r.WithContext(ctx))
-	})
-}
-
-// RequestIDFrom mengambil ID dari context; kosong bila tidak ada.
-func RequestIDFrom(ctx context.Context) string {
-	id, _ := ctx.Value(ctxKey{}).(string)
-	return id
 }
 
 // statusRecorder mencatat kode status dan ukuran respons.
@@ -67,28 +42,6 @@ func (s *statusRecorder) Unwrap() http.ResponseWriter {
 	return s.ResponseWriter
 }
 
-// Logging mencatat satu baris log terstruktur untuk setiap request.
-// Alamat IP-nya ikut: tanpa itu, request yang berhasil tidak dapat
-// dihubungkan dengan penyerangnya ketika ada kebocoran.
-func Logging(log *slog.Logger, ip func(*http.Request) string) Middleware {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter,
-			r *http.Request) {
-			start := time.Now()
-			rec := &statusRecorder{ResponseWriter: w}
-			next.ServeHTTP(rec, r)
-			log.Info("request",
-				"id", RequestIDFrom(r.Context()),
-				"method", r.Method,
-				"path", r.URL.Path,
-				"ip", ip(r),
-				"status", rec.status,
-				"bytes", rec.bytes,
-				"dur", time.Since(start).Round(time.Microsecond))
-		})
-	}
-}
-
 // Recover mengubah panic di handler menjadi respons 500
 // sehingga satu bug tidak memutus koneksi tanpa penjelasan.
 func Recover(log *slog.Logger) Middleware {
@@ -100,8 +53,7 @@ func Recover(log *slog.Logger) Middleware {
 					if err == http.ErrAbortHandler {
 						panic(err) // sinyal khusus: biarkan lewat
 					}
-					log.Error("panic", "id", RequestIDFrom(r.Context()),
-						"err", err)
+					log.ErrorContext(r.Context(), "panic", "err", err)
 					writeProblem(w, r, pServer, "")
 				}
 			}()

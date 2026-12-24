@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"tiketkampus/internal/observe"
 )
 
 const (
@@ -62,7 +64,13 @@ func NewService(repo Repository, now func() time.Time) *Service {
 // acquire mengambil satu slot hashing. Yang menunggu lebih lama dari
 // HashWait ditolak selagi pengirimnya masih mendengarkan: hash untuk
 // orang yang sudah menyerah hanya memperpanjang antrean orang lain.
-func (s *Service) acquire(ctx context.Context) error {
+func (s *Service) acquire(ctx context.Context) (err error) {
+	start := time.Now()
+	ctx, span := observe.Start(ctx, "antre memeriksa kata sandi")
+	defer func() {
+		observe.HashWait.Observe(time.Since(start).Seconds())
+		observe.End(span, err)
+	}()
 	late := time.NewTimer(HashWait)
 	defer late.Stop()
 	select {
@@ -89,6 +97,8 @@ func (s *Service) check(ctx context.Context, pw,
 		return false, err
 	}
 	defer func() { <-s.hashing }()
+	_, span := observe.Start(ctx, "argon2id")
+	defer span.End()
 	return CheckPassword(pw, encoded)
 }
 

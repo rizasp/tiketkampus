@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tiketkampus/internal/broker"
+	"tiketkampus/internal/observe"
 )
 
 // Add hanya menerima transaksi: pesan tidak dapat lahir tanpa datanya.
@@ -19,8 +20,8 @@ func Add(ctx context.Context, tx pgx.Tx, key string, data any) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO outbox (key, body)
-		VALUES ($1, $2)`, key, body)
+	_, err = tx.Exec(ctx, `INSERT INTO outbox (key, body, trace)
+		VALUES ($1, $2, nullif($3, ''))`, key, body, observe.Carry(ctx))
 	return err
 }
 
@@ -56,6 +57,15 @@ func Run(ctx context.Context, db *pgxpool.Pool, publish Publish) error {
 	}
 }
 
+// Backlog melaporkan pesan yang belum terkirim dan umur yang tertua.
+func Backlog(ctx context.Context, db *pgxpool.Pool) (n int, oldest float64,
+	err error) {
+	err = db.QueryRow(ctx, `SELECT count(*), coalesce(extract(epoch FROM
+		now() - min(created_at)), 0) FROM outbox WHERE sent_at IS NULL`).
+		Scan(&n, &oldest)
+	return n, oldest, err
+}
+
 // Relay menyerahkan paling banyak limit pesan dan mengembalikan
 // jumlahnya. Bila proses mati setelah publish tetapi sebelum COMMIT,
 // pesan yang sama dikirim lagi: paling sedikit sekali.
@@ -71,17 +81,18 @@ func Relay(ctx context.Context, db *pgxpool.Pool, publish Publish,
 		if err != nil || !mine {
 			return err
 		}
-		rows, _ := tx.Query(ctx, `SELECT id, message_id::text, key, body
-			FROM outbox WHERE sent_at IS NULL ORDER BY id LIMIT $1`, limit)
+		rows, _ := tx.Query(ctx, `SELECT id, message_id::text, key, body,
+			coalesce(trace, '') FROM outbox WHERE sent_at IS NULL
+			ORDER BY id LIMIT $1`, limit)
 		var ids []int64
 		var id int64
 		var m broker.Message
-		_, err = pgx.ForEachRow(rows, []any{&id, &m.ID, &m.Key, &m.Body},
-			func() error {
-				ids, msgs = append(ids, id), append(msgs, m)
-				m.Body = nil // baris berikutnya memakai memori baru
-				return nil
-			})
+		_, err = pgx.ForEachRow(rows, []any{&id, &m.ID, &m.Key, &m.Body,
+			&m.Trace}, func() error {
+			ids, msgs = append(ids, id), append(msgs, m)
+			m.Body = nil // baris berikutnya memakai memori baru
+			return nil
+		})
 		if err != nil || len(msgs) == 0 {
 			return err
 		}

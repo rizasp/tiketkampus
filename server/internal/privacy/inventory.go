@@ -98,7 +98,7 @@ var Inventory = map[string]Table{
 	"outbox": {
 		Personal: []string{"body"}, // alamat push di "reminder.due"
 		Other: []string{"id", "message_id", "key", "created_at",
-			"sent_at"},
+			"sent_at", "trace"},
 		Purpose: "mengantar pekerjaan", Basis: contract, Keep: "7 hari",
 		Export: "tidak: salinan sementara dari tabel lain"},
 	"events": {

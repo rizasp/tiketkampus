@@ -31,6 +31,17 @@ services:
       - "127.0.0.1:15672:15672"
     volumes:
       - rabbitmq:/var/lib/rabbitmq
+  # Cache dan hitungan batas laju (Bab 22)
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+  # Penerima dan layar trace (Bab 22): http://localhost:16686
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "127.0.0.1:4318:4318"
+      - "127.0.0.1:16686:16686"
   # Server surat tiruan (Bab 15). Kotak masuk: http://localhost:8025
   mailpit:
     image: axllent/mailpit:v1.35

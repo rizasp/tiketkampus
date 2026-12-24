@@ -74,6 +74,13 @@ func (h *Hub) Watch(eventID int) (*Watcher, error) {
 	return w, nil
 }
 
+// Count adalah banyaknya penonton saat ini.
+func (h *Hub) Count() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.count
+}
+
 // Leave wajib dipanggil saat penonton pergi.
 func (h *Hub) Leave(w *Watcher) {
 	h.mu.Lock()

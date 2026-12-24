@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -130,8 +131,10 @@ func (a *App) serverError(w http.ResponseWriter, r *http.Request,
 			"Coba lagi sebentar lagi.")
 		return
 	}
-	a.Log.Error("kesalahan server", "id", RequestIDFrom(r.Context()),
-		"err", err)
+	if errors.Is(err, context.Canceled) {
+		return // pengirimnya sudah pergi: tidak ada yang rusak
+	}
+	a.Log.ErrorContext(r.Context(), "kesalahan server", "err", err)
 	writeProblem(w, r, pServer, "")
 }
 

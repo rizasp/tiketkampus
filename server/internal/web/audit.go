@@ -8,14 +8,16 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+
+	"tiketkampus/internal/observe"
 )
 
 // security mencatat satu kejadian keamanan. Namanya mengikuti OWASP
 // Logging Vocabulary, sehingga dapat dicari dan dihitung mesin. Kata
 // sandi, cookie, dan email tidak pernah ikut.
 func (a *App) security(r *http.Request, name string, args ...any) {
-	all := []any{"event", name, "id", RequestIDFrom(r.Context()),
-		"ip", a.clientIP(r), "path", r.URL.Path}
+	all := []any{"event", name, "ip", a.clientIP(r), "path", r.URL.Path}
+	observe.Security.WithLabelValues(name).Inc()
 	if u, ok := currentUser(r); ok {
 		all = append(all, "user", u.ID)
 	}

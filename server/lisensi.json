@@ -6,7 +6,13 @@
     "codeberg.org/go-pdf/fpdf": "MIT, profil warna ICC boleh disebarkan",
     "github.com/aws/aws-sdk-go-v2": "Apache-2.0 dan BSD-3-Clause",
     "github.com/aws/smithy-go": "Apache-2.0 dan BSD-3-Clause",
+    "github.com/grpc-ecosystem/grpc-gateway/v2": "BSD-3-Clause, dibaca di berkas LICENSE",
     "github.com/hashicorp/golang-lru/v2": "MPL-2.0, tidak kita ubah",
-    "github.com/jackc/pgx/v5": "MIT"
+    "github.com/jackc/pgx/v5": "MIT",
+    "github.com/prometheus/client_golang":
+      "Apache-2.0 dan BSD-3-Clause, ada NOTICE",
+    "github.com/prometheus/client_model": "Apache-2.0, ada NOTICE",
+    "github.com/prometheus/common": "Apache-2.0, ada NOTICE",
+    "github.com/prometheus/procfs": "Apache-2.0, ada NOTICE"
   }
 }

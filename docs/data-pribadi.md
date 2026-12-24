@@ -34,9 +34,13 @@ skema basis data dan dengan berkas ini.
 | Tempat | Data pribadi | Dasar | Disimpan |
 | --- | --- | --- | --- |
 | Log aplikasi | alamat IP, nomor akun, nama samaran email | kepentingan sah | 30 hari (`deploy/journald.conf`) |
+| Redis | nomor akun dan alamat IP di kunci batas laju | kepentingan sah | paling lama satu jam |
 | Browser pengguna | keranjang, salinan e-tiket | kontrak | sampai keluar |
 | Antrean RabbitMQ | alamat push | persetujuan | sampai diantar; antrean `.mati` dikosongkan tiap bulan |
 | Cadangan basis data | semua di atas | kepentingan sah | 35 hari (Bab 25) |
+
+Trace tidak memuat data pribadi: spannya hanya menyebut pola rute
+(`/events/{id}`) dan teks SQL tanpa parameternya.
 
 ## Penerima
 

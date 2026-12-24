@@ -131,7 +131,7 @@ func (a *App) loadEvent(w http.ResponseWriter,
 	if !ok {
 		return event.Event{}, false
 	}
-	e, err := a.Events.Get(r.Context(), id)
+	e, err := a.Events.Fresh(r.Context(), id)
 	switch {
 	case errors.Is(err, event.ErrNotFound):
 		writeProblem(w, r, pNotFound, "Acara tidak ditemukan")
@@ -150,8 +150,10 @@ func (a *App) apiGetEvent(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Isinya sama untuk semua orang. Browser selalu bertanya ulang, dan
+	// CDN boleh menjawabnya sendiri selama lima detik.
+	cacheControl(w, "public, max-age=0, s-maxage=5")
 	w.Header().Set("ETag", etag(e))
-	w.Header().Set("Cache-Control", "no-cache") // selalu validasi ulang
 	if r.Header.Get("If-None-Match") == etag(e) {
 		w.WriteHeader(http.StatusNotModified)
 		return

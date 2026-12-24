@@ -48,6 +48,31 @@ salin `compose.yaml` yang baru sebelum deploy berikutnya.
 Anggota grup `docker` setara dengan root. Kunci itu dibatasi pada satu
 perintah, dan `pasang.sh` hanya menerima digest.
 
+## Di belakang CDN
+
+Isi `CDN_RANGES` di `.env` dengan daftar alamat milik CDN. Caddy lalu
+membaca alamat pengunjung dari CDN, dan hanya dari CDN. Tanpa itu semua
+pengunjung terlihat datang dari satu alamat, dan batas percobaan login
+mengunci semua orang sekaligus.
+
+CDN hanya menyimpan yang mengizinkannya (`Cache-Control: public`). Jangan
+membuat aturan "simpan semuanya" di layar CDN. Tutup port 443 server
+untuk alamat di luar CDN.
+
+## Pemantauan
+
+Isi `GRAFANA_PASSWORD` di `.env`, lalu:
+
+    docker compose -f compose.yaml -f pantau.yaml up -d
+
+Kirim satu peringatan percobaan sebelum mempercayainya:
+
+    docker compose -f compose.yaml -f pantau.yaml exec alertmanager \
+      amtool alert add Percobaan tingkat=bangunkan \
+      --alertmanager.url=http://localhost:9093
+
+Selebihnya di [pantau.md](pantau.md).
+
 ## Data di staging
 
 Staging hanya diisi data contoh:
@@ -61,5 +86,5 @@ produksi dengan query yang tidak menampilkan nama.
 
 ## Yang belum ada
 
-Cadangan basis data (Bab 25), pemantauan sesudah deploy (Bab 22), dan
-lebih dari satu server (Bab 23).
+Cadangan basis data (Bab 25), lebih dari satu server (Bab 23), dan
+pemeriksa yang berdiri di luar server ini.

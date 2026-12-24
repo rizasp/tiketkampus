@@ -51,6 +51,13 @@ var RabbitMQ = Service{
 	Ready: wait.ForLog("Server startup complete"),
 }
 
+var Redis = Service{
+	Env: "TIKET_TEST_REDIS_URL", Name: "redis",
+	Image: "redis:8-alpine", Port: "6379/tcp",
+	URL:   func(at string) string { return "redis://" + at + "/0" },
+	Ready: wait.ForLog("Ready to accept connections"),
+}
+
 // S3 berisi satu bucket bernama "tes".
 var S3 = Service{
 	Env: "TIKET_TEST_S3_ENDPOINT", Name: "s3",

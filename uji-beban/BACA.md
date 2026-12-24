@@ -29,11 +29,17 @@ k6 berjalan di jaringan Compose, bukan lewat `localhost`. Port yang
 dibuka Docker di `localhost` dilayani proses `docker-proxy`, dan proses
 itulah yang lebih dulu tumbang pada percobaan pertama.
 
+Untuk mengukur lewat CDN tiruan, nyalakan `$dc --profile cdn up -d
+--wait` dan tambahkan `-e URL=http://cdn` pada perintah k6. Header
+`X-Cache` menyebut dari mana jawabannya datang. Kosongkan salinannya di
+antara dua pengukuran: `$dc --profile cdn restart cdn`.
+
 | Berkas | Isi |
 | ------ | --- |
 | `war.js` | War tiket; `MASUK` = bagian pembeli yang belum masuk |
 | `batas.js` | Laju tetap, untuk mencari batas satu jenis request |
 | `terberat.sql` | Query yang paling banyak memakan waktu |
+| `cdn/nginx.conf` | CDN tiruan |
 | `../server/cmd/penonton` | Orang yang membuka halaman dan menunggu |
 
 Profil diambil dari dalam container `app` selagi beban berjalan:

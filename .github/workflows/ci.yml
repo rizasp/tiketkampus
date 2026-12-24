@@ -82,6 +82,19 @@ jobs:
           go run github.com/oasdiff/oasdiff@v1.46.0 breaking \
             /tmp/lama.yaml internal/web/openapi.yaml --fail-on ERR
 
+  pantau: # aturan peringatan juga kode, dan juga dapat salah
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - name: aturan, contoh kejadian, dan penerima peringatan
+        run: |
+          p="docker run --rm -v $PWD/deploy/pantau:/p:ro -w /p --entrypoint"
+          $p promtool prom/prometheus:v3.17.0 \
+            check config --syntax-only prometheus.yml
+          $p promtool prom/prometheus:v3.17.0 test rules aturan_test.yml
+          $p amtool prom/alertmanager:v0.35.1 check-config alertmanager.yml
+
   skema: # selama deploy, dan sesudah rollback, kode lama memakai skema baru
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -93,7 +106,10 @@ jobs:
           git worktree add ../lama HEAD^
           cp server/internal/db/migrations/*.sql \
             ../lama/server/internal/db/migrations/
-          cd ../lama/server && go test ./internal/...
+          # TestInventory menolak setiap kolom baru. Itu tugasnya, tetapi
+          # bukan pertanyaan job ini.
+          cd ../lama/server &&
+            go test -skip '^TestInventory$' ./internal/...
 
   e2e:
     runs-on: ubuntu-24.04
@@ -166,7 +182,7 @@ jobs:
 
   lulus: # satu-satunya pemeriksaan yang diwajibkan di aturan cabang
     if: always()
-    needs: [server, web, kontrak, skema, e2e, keamanan]
+    needs: [server, web, kontrak, pantau, skema, e2e, keamanan]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     env:

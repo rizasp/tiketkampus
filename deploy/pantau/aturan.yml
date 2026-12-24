@@ -1,0 +1,139 @@
+# SLO pemesanan, 30 hari (docs/pantau.md):
+#   berhasil: 99% dijawab tanpa kesalahan server
+#   cepat:    95% dijawab dalam 500 ms
+# Diuji oleh aturan_test.yml: promtool test rules aturan_test.yml
+groups:
+  - name: slo
+    rules:
+      - record: pesan:gagal:5m
+        expr: >
+          (sum(rate(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders",code=~"5.."}[5m])) or vector(0))
+          / sum(rate(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders"}[5m]))
+      - record: pesan:gagal:30m
+        expr: >
+          (sum(rate(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders",code=~"5.."}[30m])) or vector(0))
+          / sum(rate(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders"}[30m]))
+      - record: pesan:gagal:1h
+        expr: >
+          (sum(rate(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders",code=~"5.."}[1h])) or vector(0))
+          / sum(rate(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders"}[1h]))
+      - record: pesan:gagal:6h
+        expr: >
+          (sum(rate(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders",code=~"5.."}[6h])) or vector(0))
+          / sum(rate(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders"}[6h]))
+      - record: pesan:gagal:3d
+        expr: >
+          (sum(rate(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders",code=~"5.."}[3d])) or vector(0))
+          / sum(rate(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders"}[3d]))
+      - record: pesan:lambat:5m
+        expr: >
+          1 - sum(rate(http_server_request_duration_seconds_bucket
+            {route="POST /api/v1/orders",le="0.5"}[5m]))
+          / sum(rate(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders"}[5m]))
+      - record: pesan:lambat:30m
+        expr: >
+          1 - sum(rate(http_server_request_duration_seconds_bucket
+            {route="POST /api/v1/orders",le="0.5"}[30m]))
+          / sum(rate(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders"}[30m]))
+      - record: pesan:lambat:1h
+        expr: >
+          1 - sum(rate(http_server_request_duration_seconds_bucket
+            {route="POST /api/v1/orders",le="0.5"}[1h]))
+          / sum(rate(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders"}[1h]))
+      - record: pesan:lambat:6h
+        expr: >
+          1 - sum(rate(http_server_request_duration_seconds_bucket
+            {route="POST /api/v1/orders",le="0.5"}[6h]))
+          / sum(rate(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders"}[6h]))
+      - record: pesan:lambat:3d
+        expr: >
+          1 - sum(rate(http_server_request_duration_seconds_bucket
+            {route="POST /api/v1/orders",le="0.5"}[3d]))
+          / sum(rate(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders"}[3d]))
+
+  - name: siaga
+    rules:
+      # Anggaran 30 hari habis dalam 2 hari bila dibiarkan (14,4 kali).
+      # Syarat terakhir: pada malam yang sepi satu kegagalan saja sudah
+      # 33%. Orang dibangunkan mulai dari lima pesanan yang gagal.
+      - alert: PesananGagal
+        expr: >
+          ((pesan:gagal:1h > 14.4 * 0.01 and pesan:gagal:5m > 14.4 * 0.01)
+          or (pesan:gagal:6h > 6 * 0.01 and pesan:gagal:30m > 6 * 0.01))
+          and sum(increase(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders",code=~"5.."}[1h])) >= 5
+        labels: { tingkat: bangunkan }
+        annotations:
+          ringkas: >-
+            {{ $value | humanizePercentage }} pesanan gagal
+          langkah: docs/pantau.md#pesanangagal
+      - alert: PesananLambat
+        expr: >
+          pesan:lambat:1h > 14.4 * 0.05 and pesan:lambat:5m > 14.4 * 0.05
+          and sum(increase(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders"}[1h])) >= 50
+        labels: { tingkat: bangunkan }
+        annotations:
+          ringkas: >-
+            {{ $value | humanizePercentage }} pesanan melewati 500 ms
+          langkah: docs/pantau.md#pesananlambat
+      - alert: AnggaranMenipis
+        expr: >
+          pesan:gagal:3d > 0.01 and pesan:gagal:6h > 0.01
+          and sum(increase(http_server_request_duration_seconds_count
+            {route="POST /api/v1/orders",code=~"5.."}[3d])) >= 5
+        labels: { tingkat: besok }
+        annotations:
+          ringkas: Pesanan gagal lebih sering daripada 1% selama tiga hari
+          langkah: docs/pantau.md#anggaranmenipis
+      # Bila server mati, tidak ada request yang tercatat gagal.
+      - alert: ServerMati
+        expr: up{job="app"} == 0
+        for: 2m
+        labels: { tingkat: bangunkan }
+        annotations:
+          ringkas: Server tidak menjawab Prometheus selama dua menit
+          langkah: docs/pantau.md#servermati
+
+      # Belum terasa sebagai pesanan gagal, tetapi e-tiketnya tertahan.
+      - alert: AntreanMacet
+        expr: >
+          tiket_outbox_oldest_seconds > 300 or up{job="worker"} == 0
+        for: 5m
+        labels: { tingkat: bangunkan }
+        annotations:
+          ringkas: Pembeli yang sudah membayar belum menerima e-tiket
+          langkah: docs/pantau.md#antreanmacet
+      - alert: PesanMati
+        expr: >
+          sum by (queue) (rabbitmq_detailed_queue_messages
+            {queue=~".+\\.mati"}) > 0
+        for: 5m
+        labels: { tingkat: besok }
+        annotations:
+          ringkas: "{{ $value }} pesan di {{ $labels.queue }}"
+          langkah: docs/pantau.md#pesanmati
+
+      - alert: TebakanKataSandi
+        expr: >
+          sum(increase(tiket_security_events_total
+            {event=~"authn_login_(fail|lock)"}[10m])) > 200
+        labels: { tingkat: besok }
+        annotations:
+          ringkas: "{{ $value | humanize }} login gagal dalam 10 menit"
+          langkah: docs/pantau.md#tebakankatasandi

@@ -10,6 +10,8 @@ x-app: &app
     TIKET_DATABASE_URL: >-
       postgres://tiket_app:${APP_DB_PASSWORD:?isi di .env}@db/tiketkampus
     TIKET_AMQP_URL: amqp://tiket:${AMQP_PASSWORD:?isi di .env}@rabbitmq/
+    TIKET_REDIS_URL: redis://redis:6379/0
+    TIKET_METRICS_ADDR: ":9090" # tidak diteruskan Caddy
   restart: unless-stopped
   logging: # dihapus sesudah 30 hari, lihat journald.conf
     driver: journald
@@ -45,6 +47,7 @@ services:
     image: caddy:2
     environment:
       SITE: ${SITE:?isi di .env}
+      CDN_RANGES: ${CDN_RANGES:-127.0.0.1/32}
     ports: ["80:80", "443:443"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
@@ -74,6 +77,12 @@ services:
       interval: 5s
       timeout: 10s
       retries: 20
+    restart: unless-stopped
+  redis: # salinan sementara saja: boleh hilang kapan pun
+    image: redis:8-alpine
+    command: >-
+      redis-server --save "" --appendonly no
+      --maxmemory 64mb --maxmemory-policy allkeys-lru
     restart: unless-stopped
   mailpit: # hanya staging: surat tidak pernah sampai ke orang sungguhan
     image: axllent/mailpit:v1.35

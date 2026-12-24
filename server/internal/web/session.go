@@ -47,12 +47,21 @@ func (a *App) clearSessionCookie(w http.ResponseWriter) {
 		SameSite: http.SameSiteLaxMode})
 }
 
-// cachePublic menandai respons yang sama untuk semua orang. Set-Cookie
-// dibuang: loadUser menghapus cookie basi lewat header itu, dan cache
-// bersama yang menyimpannya akan mengeluarkan semua pengunjung lain.
+// cachePublic menandai halaman yang sama untuk semua orang. Selama 10
+// detik salinannya dipakai begitu saja. Selama 50 detik berikutnya ia
+// masih dipakai, sambil diperbarui di latar.
 func cachePublic(w http.ResponseWriter) {
+	cacheControl(w, "public, max-age=10, stale-while-revalidate=50")
+}
+
+// cacheControl memasang aturan untuk respons yang boleh disimpan cache
+// bersama. Header milik satu orang dibuang: loadUser menghapus cookie
+// basi lewat Set-Cookie, dan cache yang menyimpannya akan mengeluarkan
+// semua pengunjung lain.
+func cacheControl(w http.ResponseWriter, rule string) {
 	w.Header().Del("Set-Cookie")
-	w.Header().Set("Cache-Control", "public, max-age=60")
+	w.Header().Del("X-Request-Id")
+	w.Header().Set("Cache-Control", rule)
 }
 
 // loadUser membaca cookie sesi di setiap request. Bila sesi sah,
@@ -180,7 +189,8 @@ func (a *App) apiLogin(w http.ResponseWriter, r *http.Request) {
 	// selalu menghasilkan token baru.
 	if c, err := r.Cookie(a.cookieName()); err == nil {
 		if err := a.Auth.Logout(r.Context(), c.Value); err != nil {
-			a.Log.Warn("sesi lama belum terhapus", "err", err)
+			a.Log.WarnContext(r.Context(),
+				"sesi lama belum terhapus", "err", err)
 		}
 	}
 	a.setCookie(w, a.cookieName(), got.Token, auth.AbsoluteTimeout)

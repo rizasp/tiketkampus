@@ -31,7 +31,8 @@ type Message struct {
 	ID    string // sama pada setiap pengiriman ulang
 	Key   string // jenis pesan
 	Body  []byte
-	Tries int // berapa kali pernah gagal
+	Tries int    // berapa kali pernah gagal
+	Trace string // posisi trace pengirimnya (Subbab 22.7), atau ""
 }
 
 // ErrPermanent menandai kegagalan yang tidak akan sembuh oleh waktu.
@@ -122,6 +123,7 @@ func (b *Broker) Publish(ctx context.Context, msgs ...Message) error {
 				ContentType:  "application/json",
 				DeliveryMode: amqp.Persistent,
 				Timestamp:    time.Now(),
+				Headers:      amqp.Table{"traceparent": m.Trace},
 				Body:         m.Body,
 			})
 		if err != nil {
@@ -185,8 +187,9 @@ func (b *Broker) Consume(ctx context.Context, queue string, workers int,
 
 func toMessage(d amqp.Delivery) Message {
 	tries, _ := d.Headers["x-delivery-count"].(int64)
+	trace, _ := d.Headers["traceparent"].(string)
 	return Message{ID: d.MessageId, Key: d.RoutingKey, Body: d.Body,
-		Tries: int(tries)}
+		Tries: int(tries), Trace: trace}
 }
 
 // settle memberi tahu broker nasib satu pesan. Reject, bukan Nack:

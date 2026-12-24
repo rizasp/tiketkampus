@@ -1,0 +1,47 @@
+# Pemantauan, dijalankan di samping compose.yaml:
+#   docker compose -f compose.yaml -f pantau.yaml up -d
+# Semua layar hanya terbuka di loopback server. Bukalah lewat terowongan:
+#   ssh -L 3000:localhost:3000 -L 16686:localhost:16686 pengelola@server
+x-kecil: &kecil
+  restart: unless-stopped
+  mem_limit: 512m # pemantau tidak boleh menjatuhkan yang dipantau
+services:
+  app:
+    environment: { TIKET_TRACE_URL: "http://jaeger:4318/v1/traces" }
+  worker:
+    environment: { TIKET_TRACE_URL: "http://jaeger:4318/v1/traces" }
+  prometheus:
+    <<: *kecil
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=35d # jendela SLO 30 hari + cadangan
+    volumes:
+      - ./pantau:/etc/prometheus:ro
+      - prometheus:/prometheus
+    ports: ["127.0.0.1:9091:9090"]
+  alertmanager:
+    <<: *kecil
+    image: prom/alertmanager:v0.35.1
+    volumes:
+      - ./pantau/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager:/alertmanager
+    ports: ["127.0.0.1:9093:9093"]
+  grafana:
+    <<: *kecil
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?isi di .env}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./pantau/grafana:/etc/grafana/provisioning:ro
+      - grafana:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+  jaeger: # trace disimpan di memori: 100.000 terakhir, hilang saat restart
+    <<: *kecil
+    image: jaegertracing/jaeger:2.23.0
+    ports: ["127.0.0.1:16686:16686"]
+volumes:
+  prometheus:
+  alertmanager:
+  grafana:

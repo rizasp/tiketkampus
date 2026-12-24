@@ -1,23 +1,31 @@
 package web
 
 import (
+	"context"
+	"fmt"
 	"math"
 	"net/http"
 	"strconv"
 	"sync"
 	"time"
 
+	"github.com/redis/go-redis/v9"
 	"golang.org/x/time/rate"
+
+	"tiketkampus/internal/observe"
 )
 
 // RateLimiter membatasi request per pengguna atau per alamat IP
 // dengan algoritma token bucket: setiap kunci punya ember berisi
 // Burst token yang terisi kembali Rate token per detik. Hitungannya
-// di memori proses; Bab 22 memindahkannya ke Redis agar berlaku di
-// semua salinan server.
+// disimpan di Redis (Shared), sehingga berlaku di semua salinan server
+// dan tidak hilang saat deploy. Tanpa Redis, atau selama Redis mati,
+// setiap proses menghitung sendiri.
 type RateLimiter struct {
-	Rate  rate.Limit
-	Burst int
+	Rate   rate.Limit
+	Burst  int
+	Shared *redis.Client // nil = hanya di memori
+	Name   string        // awalan kunci di Redis
 
 	mu      sync.Mutex
 	buckets map[any]*bucket // kunci: ID pengguna atau alamat IP
@@ -29,9 +37,37 @@ type bucket struct {
 	seen time.Time
 }
 
+// take menyimpan satu angka per kunci: kapan embernya penuh lagi. Script
+// Lua berjalan utuh di Redis, jadi dua server tidak dapat mengambil token
+// yang sama. Jamnya jam Redis, sebab jam server dapat berbeda-beda.
+var take = redis.NewScript(`
+	local each, burst = tonumber(ARGV[1]), tonumber(ARGV[2])
+	local t = redis.call('TIME')
+	local now = t[1] * 1000000 + t[2]
+	local full = math.max(tonumber(redis.call('GET', KEYS[1]) or 0), now)
+	local wait = full + each - now - each * burst
+	if wait > 0 then return wait end
+	redis.call('SET', KEYS[1], string.format('%.0f', full + each),
+		'PX', math.ceil((full + each - now) / 1000))
+	return 0`)
+
 // allow mengambil satu token milik key. Bila ember kosong, hasilnya
 // lama tunggu sampai token berikutnya tersedia.
-func (l *RateLimiter) allow(key any, now time.Time) (bool,
+func (l *RateLimiter) allow(ctx context.Context, key any,
+	now time.Time) (bool, time.Duration) {
+	if l.Shared != nil && l.Rate > 0 {
+		wait, err := take.Run(ctx, l.Shared,
+			[]string{fmt.Sprintf("laju:%s:%v", l.Name, key)},
+			int64(1e6/float64(l.Rate)), l.Burst).Int64()
+		if err == nil {
+			return wait <= 0, time.Duration(wait) * time.Microsecond
+		}
+		observe.Cache.WithLabelValues("laju", "error").Inc()
+	}
+	return l.allowLocal(key, now)
+}
+
+func (l *RateLimiter) allowLocal(key any, now time.Time) (bool,
 	time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -72,7 +108,7 @@ func (a *App) spend(w http.ResponseWriter, r *http.Request,
 	if l == nil {
 		return true
 	}
-	ok, wait := l.allow(key, time.Now())
+	ok, wait := l.allow(r.Context(), key, time.Now())
 	if !ok {
 		secs := strconv.Itoa(int(math.Ceil(wait.Seconds())))
 		w.Header().Set("Retry-After", secs)

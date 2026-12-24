@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: berkas
+    # Dasbor hanya diubah lewat Git, seperti kode lainnya.
+    allowUiUpdates: false
+    options: { path: /etc/grafana/provisioning/dashboards }

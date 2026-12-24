@@ -49,6 +49,14 @@ func (s *Service) Get(ctx context.Context, id int) (Event, error) {
 	return s.repo.Get(ctx, id)
 }
 
+// Fresh sama dengan Get, tetapi tidak pernah dari cache.
+func (s *Service) Fresh(ctx context.Context, id int) (Event, error) {
+	if c, ok := s.repo.(*Cached); ok {
+		return c.Fresh(ctx, id)
+	}
+	return s.repo.Get(ctx, id)
+}
+
 // Update memvalidasi perubahan, lalu menyimpannya bila acara belum
 // diubah orang lain sejak versi version dibaca. Pemeriksaan hak
 // (siapa boleh mengubah acara mana) dilakukan pemanggil.

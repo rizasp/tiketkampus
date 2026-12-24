@@ -1,0 +1,31 @@
+# Staging mengirim ke Mailpit. Di produksi, ganti smarthost dengan server
+# surat kampus, hapus smtp_require_tls, dan isi alamat orang sungguhan.
+global:
+  smtp_smarthost: mailpit:1025
+  smtp_from: siaga@kampus.example
+  smtp_require_tls: false
+route:
+  receiver: besok
+  group_by: [alertname]
+  group_wait: 30s # menunggu saudaranya, supaya menjadi satu email
+  group_interval: 5m
+  repeat_interval: 24h
+  routes:
+    - matchers: [tingkat="bangunkan"]
+      receiver: bangunkan
+      repeat_interval: 1h
+inhibit_rules: # server mati: tidak perlu diberi tahu akibatnya juga
+  - source_matchers: [alertname="ServerMati"]
+    target_matchers: [alertname=~"Pesanan.+|AntreanMacet"]
+receivers:
+  - name: bangunkan
+    email_configs:
+      - to: piket@kampus.example
+        send_resolved: true
+        headers:
+          Subject: >-
+            [{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}:
+            {{ .CommonAnnotations.ringkas }}
+  - name: besok
+    email_configs:
+      - to: pengelola@kampus.example

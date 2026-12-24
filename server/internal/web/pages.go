@@ -109,7 +109,7 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, status int,
 	var buf bytes.Buffer
 	err := pages[page].ExecuteTemplate(&buf, "layout", data)
 	if err != nil {
-		a.Log.Error("render", "page", page, "err", err)
+		a.Log.ErrorContext(r.Context(), "render", "page", page, "err", err)
 		http.Error(w, "Terjadi kesalahan di server",
 			http.StatusInternalServerError)
 		return
@@ -152,7 +152,7 @@ func (a *App) pageListEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		a.Log.Error("daftar acara", "err", err)
+		a.Log.ErrorContext(r.Context(), "daftar acara", "err", err)
 		a.render(w, r, http.StatusInternalServerError, "error.html",
 			"Daftar acara sedang tidak dapat dimuat.")
 		return
@@ -196,7 +196,7 @@ func (a *App) pageShowEvent(w http.ResponseWriter, r *http.Request) {
 			"Acara tidak ditemukan.")
 		return
 	case err != nil:
-		a.Log.Error("detail acara", "err", err)
+		a.Log.ErrorContext(r.Context(), "detail acara", "err", err)
 		a.render(w, r, http.StatusInternalServerError, "error.html",
 			"Acara sedang tidak dapat dimuat.")
 		return
@@ -215,7 +215,7 @@ func (a *App) pageShowEvent(w http.ResponseWriter, r *http.Request) {
 	// Pelengkap: bila gagal, halaman utamanya tetap berguna.
 	others, _, err := a.Events.List(r.Context(), "", nil, 4)
 	if err != nil {
-		a.Log.Warn("acara lain", "err", err)
+		a.Log.WarnContext(r.Context(), "acara lain", "err", err)
 	}
 	for _, o := range others {
 		if o.ID != e.ID && len(page.Others) < 3 {

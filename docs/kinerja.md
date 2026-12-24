@@ -41,6 +41,25 @@ untuk melihat dan memesan, dan 3,1 core lagi untuk memeriksa kata sandi.
 Sebelum penjualan besar: ingatkan orang untuk masuk sehari sebelumnya,
 atau pakai server dengan delapan core.
 
+### Langkah 17: cache dan CDN
+
+Setiap versi diukur tiga kali, bergantian, dalam satu rangkaian.
+Angkanya **tidak** dapat dibandingkan dengan tabel di atas: beberapa jam
+kemudian, mesin virtual yang sama jauh lebih cepat.
+
+| | Langkah 16 | Langkah 17, lewat CDN |
+| --- | --- | --- |
+| Semua sudah masuk: lihat, p95 | 4,2 ms (3,9-4,7) | 2,0 ms (1,9-23) |
+| Semua sudah masuk: pesan, p95 | 5,5 ms (4,6-6,5) | 9,2 ms (8,1-22) |
+| Semua sudah masuk: CPU server | 31 detik | 15 detik |
+| 40% baru masuk: lihat, p95 | 650 ms (570-999) | 1,3 ms (1,2-11) |
+| 40% baru masuk: pesan, p95 | 1,1 s (0,96-1,8) | 14 ms (12-34) |
+| 40% baru masuk: masuk, p95 | 3,8 s (3,7-4,3) | 3,0 s (3,0-3,0) |
+| 40% baru masuk: diminta kembali (503) | 875 (818-901) | 775 (677-821) |
+
+Dengan Redis saja, tanpa CDN, CPU server hampir tidak berubah (30
+detik). CDN-nya tiruan: nginx dengan satu core di komputer yang sama.
+
 ## Bila terasa lambat
 
 1. Ulangi keluhannya dengan `uji-beban/`. Catat angkanya.

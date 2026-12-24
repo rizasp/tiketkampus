@@ -37,6 +37,10 @@ type Config struct {
 	PrivacyContact  string         // alamat email untuk hak subjek data
 	AppDBPassword   string         // kata sandi peran tiket_app (migrate)
 	BehindProxy     bool           // hanya bila semua request lewat proxy kita
+	RedisURL        string         // kosong = tanpa cache bersama
+	MetricsAddr     string         // /metrics; kosong = mati
+	TraceURL        string         // penerima OTLP; kosong = mati
+	TraceRatio      float64        // bagian request yang direkam, 0-1
 	DebugAddr       string         // pprof, mis. 127.0.0.1:6060; kosong = mati
 }
 
@@ -151,6 +155,14 @@ func Load(getenv func(string) string) (Config, error) {
 		"privasi@kampus.example")
 	c.BehindProxy = getenv("TIKET_BEHIND_PROXY") == "1"
 	c.DebugAddr = getenv("TIKET_DEBUG_ADDR")
+	c.RedisURL = getenv("TIKET_REDIS_URL")
+	c.MetricsAddr = getenv("TIKET_METRICS_ADDR")
+	c.TraceURL = getenv("TIKET_TRACE_URL")
+	_, err = fmt.Sscanf(cmp.Or(getenv("TIKET_TRACE_RATIO"), "0.05"), "%g",
+		&c.TraceRatio)
+	if err != nil || c.TraceRatio < 0 || c.TraceRatio > 1 {
+		return c, fmt.Errorf("TIKET_TRACE_RATIO: 0 sampai 1, mis. 0.05")
+	}
 	c.AMQPURL = getenv("TIKET_AMQP_URL")
 	c.Mail = eticket.Mailer{
 		Addr:     getenv("TIKET_SMTP_ADDR"),

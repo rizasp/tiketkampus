@@ -18,7 +18,8 @@ kepercayaan baru: layanan luar baru, peran baru, atau jenis masukan baru.
 2. Gerbang pembayaran ke server: hanya tanda tangan yang dipercaya.
 3. Server ke layanan push: alamatnya datang dari pengguna.
 4. Server ke basis data: pertahanan terakhir bila kode kita keliru.
-5. Paket pihak ketiga ke hasil build: berjalan dengan hak kita.
+5. CDN ke server: alamat pengunjung hanya dipercaya dari CDN.
+6. Paket pihak ketiga ke hasil build: berjalan dengan hak kita.
 
 ## Ancaman (STRIDE)
 
@@ -39,6 +40,9 @@ kepercayaan baru: layanan luar baru, peran baru, atau jenis masukan baru.
 | 13 | I | Email pembeli di log | `MaskAttr` | `TestMaskAttr` |
 | 14 | I | Data yang dihapus tertinggal | satu inventaris | `TestErase` |
 | 15 | T | Akun dihapus lewat sesi terbuka | kata sandi lagi | `TestPrivacyRights` |
+| 16 | I | Halaman pribadi tersimpan di CDN | tanpa cookie, `public` eksplisit | `TestPublicPagesIgnoreSession` |
+| 17 | S | Alamat IP dikarang lewat header | `trusted_proxies` | `deploy/Caddyfile` |
+| 18 | S | Menebak kata sandi banyak akun | peringatan otomatis | `aturan_test.yml` |
 
 ## Diterima untuk sementara
 
@@ -48,5 +52,4 @@ kepercayaan baru: layanan luar baru, peran baru, atau jenis masukan baru.
   masuk sampai satu jam.
 - Belum ada autentikasi dua faktor untuk panitia dan admin.
 - Belum ada tombol "keluar dari semua perangkat".
-- Peringatan otomatis dari log keamanan menunggu Bab 22, cadangan basis
-  data menunggu Bab 25.
+- Cadangan basis data menunggu Bab 25.

@@ -13,6 +13,7 @@ import (
 	"github.com/wneessen/go-mail"
 
 	"tiketkampus/internal/broker"
+	"tiketkampus/internal/observe"
 )
 
 // Mailer adalah alamat server surat. User kosong = tanpa login dan
@@ -37,7 +38,9 @@ func (m Mailer) Domain() string {
 
 // Send menyerahkan satu email. Alamat yang ditolak server surat
 // ditandai gagal tetap; sisanya layak dicoba lagi.
-func (m Mailer) Send(ctx context.Context, e Mail) error {
+func (m Mailer) Send(ctx context.Context, e Mail) (err error) {
+	ctx, span := observe.Start(ctx, "kirim email")
+	defer func() { observe.End(span, err) }()
 	msg := mail.NewMsg()
 	if err := errors.Join(msg.FromFormat("TiketKampus", m.From),
 		msg.AddToFormat(e.Name, e.To)); err != nil {

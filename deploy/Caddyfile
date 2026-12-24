@@ -1,3 +1,11 @@
+{
+	servers {
+		# Hanya CDN di daftar ini yang dipercaya menyebut alamat
+		# pengunjungnya. Tanpa CDN, isinya cukup komputer ini sendiri.
+		trusted_proxies static {$CDN_RANGES:127.0.0.1/32}
+		trusted_proxies_strict
+	}
+}
 {$SITE} {
 	# assets/ sudah terkompresi sejak build. Aliran stok sengaja tidak ikut:
 	# setiap koneksi yang dikompresi memakai memori selama ia terbuka.
@@ -8,6 +16,8 @@
 		}
 	}
 	reverse_proxy app:8080 {
+		# Satu alamat saja: pengunjungnya, bukan CDN-nya.
+		header_up X-Forwarded-For {client_ip}
 		# Selama app diganti, request menunggu, bukan gagal.
 		lb_try_duration 20s
 		lb_try_interval 100ms

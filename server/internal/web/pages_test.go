@@ -27,7 +27,8 @@ func TestListPage(t *testing.T) {
 		`<a href="/events/1">Seminar Nasional Teknologi Web</a>`,
 		"mulai Rp25.000", "12 Februari 2027, 13.00 WIB",
 		`rel="canonical" href="https://tiket.kampus.example/"`)
-	if c := rec.Header().Get("Cache-Control"); c != "public, max-age=60" {
+	if c := rec.Header().Get("Cache-Control"); c != "public, max-age=10, "+
+		"stale-while-revalidate=50" {
 		t.Errorf("Cache-Control = %q", c)
 	}
 

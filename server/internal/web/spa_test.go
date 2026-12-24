@@ -21,10 +21,10 @@ func TestSPA(t *testing.T) {
 		body   string
 		cache  string
 	}{
-		{"/", 200, "kerangka", "no-cache"},
-		{"/events/7", 200, "kerangka", "no-cache"},
-		{"/tickets", 200, "kerangka", "no-cache"},
-		{"/tidak-ada", 404, "kerangka", "no-cache"},
+		{"/", 200, "kerangka", "max-age=0"},
+		{"/events/7", 200, "kerangka", "max-age=0"},
+		{"/tickets", 200, "kerangka", "max-age=0"},
+		{"/tidak-ada", 404, "kerangka", "max-age=0"},
 		{"/sw.js", 200, "pekerja", "no-cache"},
 		{"/assets/main-ab1.js", 200, "kode", "immutable"},
 		// Berkas lama setelah deploy baru: jangan dijawab HTML.

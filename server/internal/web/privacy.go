@@ -171,7 +171,7 @@ func (a *App) unsubscribe(w http.ResponseWriter, r *http.Request) {
 		a.render(w, r, http.StatusNotFound, "error.html",
 			"Tautan ini tidak dikenal. Mungkin akunnya sudah dihapus.")
 	case err != nil:
-		a.Log.Error("berhenti berlangganan", "err", err)
+		a.Log.ErrorContext(r.Context(), "berhenti berlangganan", "err", err)
 		a.render(w, r, http.StatusInternalServerError, "error.html",
 			"Belum berhasil. Coba beberapa saat lagi.")
 	default:
