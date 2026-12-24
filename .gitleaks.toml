@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Kunci contoh yang diterbitkan di RFC 8291 lampiran A"
+regexes = ["BTBZMqHH6r4Tts7J_aSIgg"]

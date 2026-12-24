@@ -1,0 +1,8 @@
+# Yang tidak disebut di sini dikirim ke Docker. Daftarnya dibalik:
+# semuanya ditolak, lalu yang diperlukan diizinkan.
+*
+!server
+!web
+!web-react
+**/node_modules
+**/dist

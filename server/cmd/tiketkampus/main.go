@@ -1,9 +1,10 @@
-// TiketKampus — langkah 12 (Bab 17): rangkaian test lengkap.
+// TiketKampus — langkah 13 (Bab 18): pipeline CI/CD.
 //
 //	tiketkampus           menjalankan migrasi lalu server
 //	tiketkampus worker    mengerjakan antrean: e-tiket, war tiket, dll.
 //	tiketkampus mati <antrean> [ulangi]
 //	                      melihat atau mengantar lagi pesan yang gagal
+//	tiketkampus sehat     bertanya kepada server yang sedang berjalan
 //	tiketkampus migrate   hanya menjalankan migrasi
 //	tiketkampus seed      migrasi, lalu isi data contoh (bukan produksi)
 //	tiketkampus indeks    menghitung ulang indeks pencarian asisten
@@ -12,6 +13,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -61,6 +63,8 @@ func run() error {
 				"TIKET_VAPID_PRIVATE_KEY=%s\n", public, private)
 		}
 		return err
+	case "sehat":
+		return healthy(cmp.Or(os.Getenv("TIKET_ADDR"), ":8080"))
 	default:
 		return fmt.Errorf("perintah tidak dikenal: %q", cmd)
 	}
@@ -191,7 +195,8 @@ func run() error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		log.Info("TiketKampus berjalan", "addr", cfg.Addr, "env", cfg.Env)
+		log.Info("TiketKampus berjalan", "addr", cfg.Addr,
+			"env", cfg.Env, "commit", web.Commit)
 		errCh <- srv.ListenAndServe()
 	}()
 

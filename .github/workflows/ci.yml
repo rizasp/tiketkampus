@@ -1,0 +1,176 @@
+name: CI
+on:
+  pull_request:
+  merge_group:
+  workflow_call: # dipakai deploy.yml untuk setiap commit di main
+  schedule:
+    - cron: "30 22 * * *" # 05.30 WIB: celah baru di kode yang lama
+
+permissions:
+  contents: read
+
+concurrency: # dorongan baru membatalkan pemeriksaan yang lama
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GO_VERSION: "1.27.x"
+  NODE_VERSION: "22"
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults: { run: { working-directory: server } }
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 2 }
+      - &go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: server/go.sum
+      - name: kode yang dihasilkan masih baru
+        run: |
+          go mod tidy -diff
+          go generate ./...
+          (cd internal/graph && go tool gqlgen generate)
+          git diff --exit-code
+      - name: lint
+        run: |
+          go run \
+            github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 \
+            run ./...
+      - run: go test -race ./...
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix: { dir: [web, web-react] }
+    defaults: { run: { working-directory: "${{ matrix.dir }}" } }
+    steps:
+      - *checkout
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: "*/package-lock.json"
+      - run: npm ci --ignore-scripts
+      - name: tipe masih sama dengan kontrak
+        run: npm run api:types && git diff --exit-code .
+      - run: npm run lint --if-present
+      - run: npm test
+      - run: npm run build
+
+  kontrak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults: { run: { working-directory: server } }
+    steps:
+      - *checkout
+      - *go
+      - run: |
+          npx --yes @stoplight/spectral-cli@6.17.1 \
+            lint internal/web/openapi.yaml
+      - name: tidak merusak klien yang sudah ada
+        run: |
+          git show HEAD^:server/internal/web/openapi.yaml > /tmp/lama.yaml
+          go run github.com/oasdiff/oasdiff@v1.46.0 breaking \
+            /tmp/lama.yaml internal/web/openapi.yaml --fail-on ERR
+
+  skema: # selama deploy, dan sesudah rollback, kode lama memakai skema baru
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *go
+      - name: test versi sebelumnya dengan migrasi yang baru
+        run: |
+          git worktree add ../lama HEAD^
+          cp server/internal/db/migrations/*.sql \
+            ../lama/server/internal/db/migrations/
+          cd ../lama/server && go test ./internal/...
+
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PLAYWRIGHT: mcr.microsoft.com/playwright:v1.66.1-noble
+    steps:
+      - *checkout
+      - *go
+      - *node
+      - run: npm ci --ignore-scripts && npm run build
+        working-directory: web-react
+      - run: npm ci --ignore-scripts
+        working-directory: e2e
+      - name: nyalakan panggung
+        working-directory: server
+        run: |
+          go run ./cmd/panggung > /tmp/panggung.log 2>&1 &
+          timeout 180 sh -c \
+            'until curl -fs http://localhost:8180/healthz; do sleep 1; done'
+      - name: Playwright di image resminya
+        run: |
+          docker run --rm --network host --ipc host --user "$(id -u)" \
+            -e CI=1 -e HOME=/tmp -e PANGGUNG=luar \
+            -v "$PWD:/w" -w /w/e2e "$PLAYWRIGHT" npm test
+      - if: failure()
+        run: tail -n 100 /tmp/panggung.log
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: laporan-e2e
+          path: e2e/playwright-report
+          retention-days: 7
+
+  keamanan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SYFT_GOLANG_SEARCH_LOCAL_MOD_CACHE_LICENSES: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - *go
+      - *node
+      - name: workflow ini sendiri
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: rahasia di seluruh riwayat
+        run: |
+          go run github.com/zricethezav/gitleaks/v8@v8.30.1 \
+            git --redact --no-banner -v .
+
+      - name: celah di kode Go yang sungguh dipanggil
+        working-directory: server
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - name: celah di paket npm
+        run: |
+          for d in web web-react e2e; do
+            (cd "$d" && npm audit --audit-level=high)
+          done
+
+      - name: lisensi yang ikut terkirim
+        working-directory: server
+        run: |
+          go build -o /tmp/kirim/tiketkampus ./cmd/tiketkampus
+          go install github.com/anchore/syft/cmd/syft@v1.58.0
+          for d in /tmp/kirim ../web-react; do
+            syft -q "dir:$d" -o cyclonedx-json > /tmp/sbom.json
+            go run ./cmd/lisensi lisensi.json < /tmp/sbom.json
+          done
+
+  lulus: # satu-satunya pemeriksaan yang diwajibkan di aturan cabang
+    if: always()
+    needs: [server, web, kontrak, skema, e2e, keamanan]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    env:
+      HASIL: ${{ join(needs.*.result, ' ') }}
+    steps:
+      - run: |
+          echo "$HASIL"
+          for h in $HASIL; do test "$h" = success; done

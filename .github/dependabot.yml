@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /server
+    schedule: &mingguan { interval: weekly }
+    cooldown: &tunggu { default-days: 7 } # celah baru sering ketahuan cepat
+    groups: { go: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directories: [/web, /web-react, /e2e]
+    schedule: *mingguan
+    cooldown: *tunggu
+    groups: { npm: { patterns: ["*"] } }
+  - package-ecosystem: docker
+    directory: /
+    schedule: *mingguan
+    cooldown: *tunggu
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: *mingguan
+    cooldown: *tunggu

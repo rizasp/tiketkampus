@@ -1,0 +1,6 @@
+# Perubahan di sini wajib ditinjau pemiliknya (Subbab 18.3).
+/.github/                      @hmif/pengelola
+/deploy/                       @hmif/pengelola
+/server/internal/auth/         @hmif/server
+/server/internal/db/migrations/ @hmif/server
+/server/internal/web/openapi.yaml @hmif/server @hmif/web

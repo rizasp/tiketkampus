@@ -1,0 +1,7 @@
+{$SITE} {
+	reverse_proxy app:8080 {
+		# Selama app diganti, request menunggu, bukan gagal.
+		lb_try_duration 20s
+		lb_try_interval 100ms
+	}
+}

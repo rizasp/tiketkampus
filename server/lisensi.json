@@ -1,0 +1,12 @@
+{
+  "allow": ["MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Apache-2.0"],
+  "reviewed": {
+    "tiketkampus": "MIT",
+    "tiketkampus-web-react": "MIT",
+    "codeberg.org/go-pdf/fpdf": "MIT, profil warna ICC boleh disebarkan",
+    "github.com/aws/aws-sdk-go-v2": "Apache-2.0 dan BSD-3-Clause",
+    "github.com/aws/smithy-go": "Apache-2.0 dan BSD-3-Clause",
+    "github.com/hashicorp/golang-lru/v2": "MPL-2.0, tidak kita ubah",
+    "github.com/jackc/pgx/v5": "MIT"
+  }
+}

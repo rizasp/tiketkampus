@@ -1,0 +1,43 @@
+version: "2"
+linters:
+  default: none
+  enable:
+    - bodyclose    # badan respons HTTP yang lupa ditutup
+    - errcheck     # error yang diabaikan
+    - errorlint    # err == X padahal harus errors.Is
+    - govet
+    - ineffassign
+    - rowserrcheck # hasil query yang tidak diperiksa sampai akhir
+    - staticcheck
+    - unused
+  settings:
+    errcheck:
+      # Menutup sesudah membaca, atau menulis ke browser yang sudah
+      # pergi: tidak ada yang dapat dilakukan dengan kesalahannya.
+      exclude-functions:
+        - (io.Closer).Close
+        - (net.Conn).Close
+        - (*database/sql.DB).Close
+        - (*github.com/jackc/pgx/v5.Conn).Close
+        - (*github.com/rabbitmq/amqp091-go.Channel).Close
+        - (*github.com/rabbitmq/amqp091-go.Connection).Close
+        - (*tiketkampus/internal/broker.Broker).Close
+        - (net/http.ResponseWriter).Write
+        - (*net/http.ResponseController).Flush
+        - (*net/http.ResponseController).SetWriteDeadline
+        - (*encoding/json.Encoder).Encode
+        - (*bytes.Buffer).WriteTo
+        - fmt.Fprintf
+        - fmt.Fprintln
+        # Tanpa Ack, broker mengantar pesannya sekali lagi (Bab 15).
+        - (github.com/rabbitmq/amqp091-go.Delivery).Ack
+        - (github.com/rabbitmq/amqp091-go.Delivery).Reject
+  exclusions:
+    generated: strict # kode gqlgen tidak diperiksa
+    rules:
+      - path: _test\.go|dbtest/|cmd/(gerbang|panggung)/
+        linters: [errcheck, bodyclose, errorlint]
+      - path: web/middleware\.go # nilai panic, bukan error biasa
+        linters: [errorlint]
+formatters:
+  enable: [gofmt]

@@ -1,0 +1,109 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # rollback: pasang ulang image yang sudah ada
+    inputs:
+      digest:
+        description: "sha256:... dari ringkasan deploy sebelumnya"
+        required: true
+      commit:
+        description: "commit asal image itu (40 karakter)"
+        required: true
+
+permissions: {} # setiap job meminta sendiri yang diperlukannya
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  uji:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  image:
+    needs: uji
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # mengirim image ke registry
+      id-token: write # identitas workflow untuk tanda tangan
+      attestations: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          build-args: COMMIT=${{ github.sha }}
+          sbom: true # daftar isi image ikut disimpan di registry
+      - name: tanda asal-usul (provenance)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+      - env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: echo "\`$GITHUB_SHA\` → \`$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
+
+  staging:
+    needs: image
+    if: ${{ !failure() && !cancelled() }} # rollback melewati uji dan image
+    environment: { name: staging, url: "${{ vars.SITE_URL }}" }
+    concurrency: { group: staging, cancel-in-progress: false }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: &baca
+      contents: read
+      packages: read
+      attestations: read
+    env: &tujuan
+      DIGEST: ${{ inputs.digest || needs.image.outputs.digest }}
+      COMMIT: ${{ inputs.commit || github.sha }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+    steps: &pasang
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: image ini buatan workflow kita
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify "oci://$IMAGE@$DIGEST" \
+            --repo "$GITHUB_REPOSITORY"
+      - name: pasang, lalu periksa dari luar
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: sh deploy/kirim.sh
+
+  produksi:
+    needs: [image, staging]
+    if: ${{ !failure() && !cancelled() }}
+    environment: { name: produksi, url: "${{ vars.SITE_URL }}" }
+    concurrency: { group: produksi, cancel-in-progress: false }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: *baca
+    env: *tujuan
+    steps: *pasang

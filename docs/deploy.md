@@ -1,0 +1,43 @@
+# Dari commit sampai pengguna
+
+| Langkah | Siapa | Berkas |
+| ------- | ----- | ------ |
+| Pull request diuji | mesin | `.github/workflows/ci.yml` |
+| Perubahan ditinjau | satu orang selain penulisnya | `.github/CODEOWNERS` |
+| Image dibangun satu kali | mesin | `.github/workflows/deploy.yml` |
+| Dipasang di staging, lalu diperiksa | mesin | `deploy/kirim.sh` |
+| Diizinkan masuk produksi | pengelola | environment `produksi` |
+| Dipasang di produksi, lalu diperiksa | mesin | `deploy/kirim.sh` |
+
+## Rollback
+
+1. Buka ringkasan deploy terakhir yang baik. Salin commit dan digest-nya.
+2. Actions > Deploy > Run workflow, lalu isi keduanya.
+3. Setelah tenang, buat pull request yang membalik perubahannya
+   (`git revert`). Tanpa itu, deploy berikutnya membawa masalah yang sama.
+
+Skema basis data tidak ikut mundur. Karena itu setiap migrasi harus tetap
+dapat dipakai kode versi sebelumnya (job `skema`).
+
+## Menyiapkan server baru
+
+1. Pasang Docker dan plugin Compose. Buat pengguna `deploy` di grup
+   `docker`.
+2. Salin `deploy/compose.yaml`, `Caddyfile`, dan `pasang.sh` ke
+   `/srv/tiketkampus`. Isi `.env` dari `env.contoh`, lalu `chmod 600`.
+3. Tulis nama image di `repositori`, mis. `ghcr.io/hmif/tiketkampus`.
+4. Buat kunci SSH khusus: `ssh-keygen -t ed25519 -f kunci -N ''`. Pasang
+   kunci publiknya di `~deploy/.ssh/authorized_keys` dengan awalan
+   `command="/srv/tiketkampus/pasang.sh",restrict`.
+5. Di GitHub, buat environment `staging` dan `produksi`. Isi rahasia
+   `DEPLOY_KEY` serta variabel `DEPLOY_HOST`, `SITE_URL`, dan
+   `DEPLOY_KNOWN_HOSTS` (dari `ssh-keyscan`, dicocokkan di server).
+   Wajibkan persetujuan untuk `produksi`.
+
+Anggota grup `docker` setara dengan root. Kunci itu dibatasi pada satu
+perintah, dan `pasang.sh` hanya menerima digest.
+
+## Yang belum ada
+
+Cadangan basis data (Bab 25), pemantauan sesudah deploy (Bab 22), dan
+lebih dari satu server (Bab 23).

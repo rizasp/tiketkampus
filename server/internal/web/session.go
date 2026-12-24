@@ -159,7 +159,9 @@ func (a *App) apiLogin(w http.ResponseWriter, r *http.Request) {
 	// Sesi lama di browser ini (bila ada) diakhiri: setiap login
 	// selalu menghasilkan token baru.
 	if c, err := r.Cookie(a.cookieName()); err == nil {
-		a.Auth.Logout(r.Context(), c.Value)
+		if err := a.Auth.Logout(r.Context(), c.Value); err != nil {
+			a.Log.Warn("sesi lama belum terhapus", "err", err)
+		}
 	}
 	a.setSessionCookie(w, token)
 	w.Header().Set("Cache-Control", "no-store")

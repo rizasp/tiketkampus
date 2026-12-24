@@ -198,7 +198,7 @@ func (s *Service) Authenticate(ctx context.Context,
 	now := s.now()
 	if !now.Before(sess.ExpiresAt) ||
 		!now.Before(sess.LastSeenAt.Add(IdleTimeout)) {
-		s.repo.DeleteSession(ctx, h)
+		_ = s.repo.DeleteSession(ctx, h) // sudah tidak berlaku
 		return User{}, ErrNoSession
 	}
 	if now.Sub(sess.LastSeenAt) > touchEvery {

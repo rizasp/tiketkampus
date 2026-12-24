@@ -136,6 +136,7 @@ func (a *App) Handler() http.Handler {
 		r *http.Request) {
 		w.Write([]byte("ok\n"))
 	})
+	mux.HandleFunc("GET /version", serveVersion)
 	if a.WebDir != "" {
 		mux.Handle("GET /app/", http.StripPrefix("/app",
 			spa(os.DirFS(a.WebDir))))

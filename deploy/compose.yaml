@@ -1,0 +1,77 @@
+# TiketKampus di server. IMAGE diisi pasang.sh, rahasia ada di .env.
+name: tiketkampus
+x-app: &app
+  image: ${IMAGE:?dijalankan lewat pasang.sh}
+  env_file: .env
+  environment:
+    TIKET_ENV: production
+    TIKET_DATABASE_URL: >-
+      postgres://tiket:${DB_PASSWORD:?isi di .env}@db/tiketkampus
+    TIKET_AMQP_URL: amqp://tiket:${AMQP_PASSWORD:?isi di .env}@rabbitmq/
+  restart: unless-stopped
+services:
+  app:
+    <<: *app
+    healthcheck:
+      test: ["CMD", "/tiketkampus", "sehat"]
+      interval: 2s
+      timeout: 3s
+      start_period: 60s
+    depends_on:
+      db: { condition: service_healthy }
+  worker:
+    <<: *app
+    command: worker
+    depends_on:
+      db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+  migrate: # dijalankan pasang.sh, tidak ikut "up"
+    <<: *app
+    command: migrate
+    restart: "no"
+    profiles: [alat]
+    depends_on:
+      db: { condition: service_healthy }
+  proxy:
+    image: caddy:2
+    environment:
+      SITE: ${SITE:?isi di .env}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data # sertifikat HTTPS
+    restart: unless-stopped
+  db:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: tiket
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: tiketkampus
+    volumes: ["pgdata:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tiket"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+  rabbitmq:
+    image: rabbitmq:4.4-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: tiket
+      RABBITMQ_DEFAULT_PASS: ${AMQP_PASSWORD}
+    volumes: ["rabbitmq:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+    restart: unless-stopped
+  mailpit: # hanya staging: surat tidak pernah sampai ke orang sungguhan
+    image: axllent/mailpit:v1.35
+    ports: ["127.0.0.1:8025:8025"]
+    profiles: [staging]
+    restart: unless-stopped
+volumes:
+  caddy:
+  pgdata:
+  rabbitmq:

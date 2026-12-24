@@ -20,7 +20,8 @@ export default defineConfig({
     { name: "webkit", use: devices["iPhone 15"], testIgnore: visual },
     { name: "tampilan", use: devices["Desktop Chrome"], testMatch: visual },
   ],
-  webServer: {
+  // Di CI panggungnya sudah dinyalakan di luar container (ci.yml).
+  webServer: process.env.PANGGUNG === "luar" ? undefined : {
     command: "go run ./cmd/panggung",
     cwd: "../server",
     url: "http://localhost:8180/healthz",
