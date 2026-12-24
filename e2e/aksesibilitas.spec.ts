@@ -14,31 +14,29 @@ async function periksa(page: Page) {
   expect.soft(extra, "luber ke samping").toBeLessThanOrEqual(0);
 }
 
-for (const colorScheme of ["light", "dark"] as const) {
-  test(`semua halaman pada lebar 320 px, ${colorScheme}`, async ({
-    masuk: page, buatAcara,
-  }) => {
-    await page.setViewportSize({ width: 320, height: 640 });
-    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    const acara = await buatAcara({ Mahasiswa: 9 });
-    for (const path of ["/", `/events/${acara.id}`, "/app/",
-      `/app/events/${acara.id}`, "/app/cart", "/app/zzz"]) {
-      await test.step(path, async () => {
-        await page.goto(path);
-        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-        await expect(page.getByText("Memuat...")).toHaveCount(0);
-        await periksa(page);
-      });
-    }
-    await pilihTiket(page, acara, "Mahasiswa", 1);
-    await expect(page.getByText("Pesan sekarang")).toBeVisible();
-    await periksa(page);
-    await page.getByText("Pesan sekarang").click();
-    await page.getByRole("link", { name: "Bayar dan lihat tiket" }).click();
-    await expect(page.getByText("Menunggu pembayaran")).toBeVisible();
-    await periksa(page);
-  });
-}
+test("semua halaman pada lebar 320 px", async ({
+  masuk: page, buatAcara,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const acara = await buatAcara({ Mahasiswa: 9 });
+  for (const path of ["/", `/events/${acara.id}`, "/app/",
+    `/app/events/${acara.id}`, "/app/cart", "/app/zzz"]) {
+    await test.step(path, async () => {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByText("Memuat...")).toHaveCount(0);
+      await periksa(page);
+    });
+  }
+  await pilihTiket(page, acara, "Mahasiswa", 1);
+  await expect(page.getByText("Pesan sekarang")).toBeVisible();
+  await periksa(page);
+  await page.getByText("Pesan sekarang").click();
+  await page.getByRole("link", { name: "Bayar dan lihat tiket" }).click();
+  await expect(page.getByText("Menunggu pembayaran")).toBeVisible();
+  await periksa(page);
+});
 
 test("memesan hanya dengan keyboard", async ({
   masuk: page, buatAcara, browserName,

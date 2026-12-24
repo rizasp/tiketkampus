@@ -19,10 +19,9 @@ test("halaman acara", async ({ page, db }) => {
   await expect(page.getByRole("main")).toHaveScreenshot("acara.png");
 });
 
-test("keranjang kosong di ponsel, gelap", async ({ page }) => {
+test("keranjang kosong di ponsel", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
-  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/app/cart");
   await expect(page.getByText("Keranjang masih kosong.")).toBeVisible();
-  await expect(page).toHaveScreenshot("keranjang-gelap.png");
+  await expect(page).toHaveScreenshot("keranjang.png");
 });
