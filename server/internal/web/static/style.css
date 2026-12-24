@@ -1,0 +1,307 @@
+/* Gaya TiketKampus. Warna dan ukuran bersama ada di :root. */
+:root {
+  --text: #1a1a1a;
+  --muted: #555555;
+  --accent: #1d4ed8;
+  --surface: #ffffff;
+  --page: #f3f5f8;
+  --line: #d5dae1;
+  --control: #6b7280;
+  --danger: #b91c1c;
+  --radius: 0.5rem;
+}
+
+/* Dasar */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: var(--text);
+  background: var(--page);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+[hidden] { display: none !important; }
+
+img { display: block; max-width: 100%; height: auto; }
+h1, h2 { line-height: 1.2; }
+h1 { font-size: clamp(1.6rem, 1.2rem + 2vw, 2.5rem); }
+a { color: var(--accent); }
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Kerangka halaman */
+.site-header, .site-footer, main {
+  max-width: 64rem;
+  margin-inline: auto;
+  padding: 1rem;
+}
+
+.site-header a { font-size: 1.25rem; font-weight: 700; }
+
+.skip-link {
+  position: absolute;
+  top: -10rem;
+}
+.skip-link:focus {
+  top: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+}
+
+.meta { color: var(--muted); }
+
+/* Tidak terlihat, tetapi tetap dibacakan pembaca layar. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Daftar acara */
+.filters { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.filters .field { flex: 1 1 14rem; }
+
+.search {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 0.5rem;
+  max-width: 30rem;
+  margin-bottom: 1.5rem;
+}
+.search label { grid-column: 1 / -1; font-weight: 600; }
+
+.events {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  transition: box-shadow 150ms ease-out;
+}
+.card:hover { box-shadow: 0 6px 16px rgb(0 0 0 / 0.15); }
+
+.card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 1rem;
+}
+.card h2 { margin: 0; font-size: 1.15rem; }
+.card h2 a::after { content: ""; position: absolute; inset: 0; }
+.card .price { margin: auto 0 0; font-weight: 600; }
+
+/* Kartu mendatar bila wadahnya, bukan layarnya, cukup lebar. */
+.events > li { container-type: inline-size; }
+@container (width >= 28rem) {
+  .card { flex-direction: row; align-items: center; }
+  .card img { width: 45%; }
+}
+
+/* Detail acara */
+.event-page { display: grid; gap: 1.5rem; }
+.event-page h1 { margin-top: 0; }
+
+.panel {
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.panel h2 { margin-top: 0; }
+
+.tickets { margin: 0; padding: 0; list-style: none; }
+.tickets li {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.tickets .name { flex: 1; font-weight: 600; }
+.tickets .left { min-width: 5rem; text-align: right; }
+
+/* Di layar sempit tombol pesan menempel di tepi bawah. */
+.buy { margin: 1rem 0 0; }
+@media (width < 48rem) {
+  .buy {
+    position: fixed;
+    inset: auto 0 0;
+    padding: 0.75rem 1rem;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  /* Ruang agar isi terakhir dan elemen terfokus tidak tertutup. */
+  html:has(.buy) { scroll-padding-bottom: 5rem; }
+  body:has(.buy) { padding-bottom: 5rem; }
+}
+
+@media (min-width: 48rem) {
+  .event-page {
+    grid-template-columns: 3fr 2fr;
+    align-items: start;
+  }
+}
+
+/* Form */
+fieldset { margin: 0 0 1rem; padding: 0; border: 0; }
+legend { padding: 0; font-weight: 600; }
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.option .name { flex: 1; }
+.option:has(:disabled) { color: var(--muted); }
+
+.field { margin-bottom: 1rem; }
+.field label { display: block; font-weight: 600; }
+.field input, .field select, .search input {
+  width: 100%;
+  padding: 0.6rem;
+  font: inherit;
+  background: var(--surface);
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+}
+.field input:user-invalid { border: 2px solid var(--danger); }
+.hint { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.9rem; }
+
+button, .button {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  color: white;
+  background: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  border: 1px solid transparent; /* terlihat di mode kontras tinggi */
+  border-radius: var(--radius);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:disabled, button[aria-disabled="true"] {
+  background: var(--control);
+  cursor: not-allowed;
+}
+button.secondary {
+  width: auto;
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+}
+
+/* Aplikasi pemesanan (web-react/) */
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+}
+.app-header nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.app-header nav a, button.link {
+  width: auto;
+  padding: 0.6rem 0;
+  color: var(--accent);
+  background: none;
+  font-size: 1rem;
+  font-weight: 400;
+  text-decoration: underline;
+}
+.app-header nav a[aria-current="page"] { font-weight: 700; }
+/* Fokus dari kode, bukan dari Tab: tidak perlu garis. */
+main:focus, h1:focus, h2:focus { outline: none; }
+
+.lines { margin: 0; padding: 0; list-style: none; }
+.lines li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.lines .name { flex: 1 1 12rem; }
+.lines select { padding: 0.6rem; font: inherit; }
+.total { font-size: 1.15rem; }
+.error { margin: 0.25rem 0; color: var(--danger); font-weight: 600; }
+.narrow { max-width: 26rem; }
+.order { margin-bottom: 1rem; }
+.notice { margin-bottom: 1rem; border-left: 0.25rem solid var(--accent); }
+.notice p { margin: 0; }
+p.notice { margin-top: 0; }
+.codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+/* Pemindai memerlukan warna gelap di atas putih. */
+.qr { display: block; max-width: 14rem; background: #ffffff; }
+dialog {
+  max-width: 28rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+dialog button, dialog .button, .order button { margin-top: 0.5rem; }
+
+.ask {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 0.5rem;
+  margin-block: 1rem;
+}
+.ask label { grid-column: 1 / -1; font-weight: 600; }
+.ask input {
+  min-width: 0;
+  padding: 0.6rem;
+  font: inherit;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+}
+.exchange { margin-bottom: 1rem; }
+.exchange h2 { font-size: 1.1rem; }
+.answer { white-space: pre-line; overflow-wrap: anywhere; }
+.offer { max-width: 26rem; margin-block: 1rem; }
+.offer p { margin-top: 0; }
+.rating { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.rating button { padding: 0.35rem 0.75rem; }
+.rating button[aria-pressed="true"] {
+  color: white;
+  background: var(--accent);
+}
+.info dt { font-weight: 600; }
+.info dd { margin: 0 0 0.75rem; }
+
+/* Peralihan halus antarhalaman, di browser yang mendukungnya. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

@@ -1,0 +1,19 @@
+{
+  "id": "/app/",
+  "name": "TiketKampus",
+  "short_name": "TiketKampus",
+  "description": "Pesan tiket acara kampus dan simpan e-tiketnya.",
+  "lang": "id",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#f3f5f8",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable.png", "sizes": "512x512",
+      "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [{ "name": "Tiket saya", "url": "/app/tickets" }]
+}

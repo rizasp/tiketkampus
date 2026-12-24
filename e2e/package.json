@@ -1,0 +1,16 @@
+{
+  "name": "tiketkampus-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "tsc && playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.15.0",
+    "pg": "^8.16.0",
+    "typescript": "^7.1.2"
+  }
+}

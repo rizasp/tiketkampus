@@ -1,0 +1,45 @@
+"""
+Dasbor penyelenggara TiketKampus. Skema ini hanya untuk membaca;
+semua perubahan data tetap lewat API REST /api/v1.
+"""
+schema {
+  query: Query
+}
+
+"Waktu dalam format RFC 3339, mis. 2027-01-15T09:00:00+07:00."
+scalar Time
+
+type Query {
+  """
+  Acara milik penyelenggara yang sedang masuk, terbaru dulu.
+  Admin melihat semua acara. Nilai first: 1 sampai 50.
+  """
+  myEvents(first: Int! = 20): [Event!]!
+}
+
+type Event {
+  id: ID!
+  title: String!
+  venue: String!
+  startsAt: Time!
+  ticketTypes: [TicketType!]!
+  "Total pendapatan dari pesanan paid, dalam rupiah."
+  revenue: Int!
+}
+
+type TicketType {
+  id: ID!
+  name: String!
+  "Harga satu tiket dalam rupiah."
+  price: Int!
+  quota: Int!
+  "Kursi yang sudah dialokasikan (pesanan pending dan paid)."
+  sold: Int!
+  sales: Sales!
+}
+
+type Sales {
+  paidTickets: Int!
+  pendingTickets: Int!
+  revenue: Int!
+}

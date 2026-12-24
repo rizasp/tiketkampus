@@ -1,0 +1,5 @@
+node_modules
+dist
+.panggung.json
+test-results
+playwright-report

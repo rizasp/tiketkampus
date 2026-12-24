@@ -1,0 +1,56 @@
+# Layanan untuk pengembangan: docker compose up -d
+services:
+  db:
+    # postgres:18 ditambah ekstensi pgvector (Bab 16)
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: tiket
+      POSTGRES_PASSWORD: tiket   # hanya untuk komputer sendiri
+      POSTGRES_DB: tiketkampus
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+  # Object storage kompatibel S3 (Bab 9). Bucket dibuat saat start.
+  s3:
+    image: chrislusf/seaweedfs:4.58
+    command: mini -dir=/data -bucket=tiketkampus
+    environment:
+      AWS_ACCESS_KEY_ID: tiketkampus
+      AWS_SECRET_ACCESS_KEY: rahasia-dev-saja
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - s3data:/data
+  # Broker pesan (Bab 15). Dasbor: http://localhost:15672 (guest/guest)
+  rabbitmq:
+    image: rabbitmq:4.4-management
+    hostname: rabbitmq   # nama node ikut menentukan letak datanya
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq:/var/lib/rabbitmq
+  # Server surat tiruan (Bab 15). Kotak masuk: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.35
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+  # Model bahasa lokal (Bab 16). Sekali saja sesudah dinyalakan:
+  #   docker compose exec ollama ollama pull qwen3.5:4b
+  #   docker compose exec ollama ollama pull embeddinggemma
+  ollama:
+    image: ollama/ollama:0.40.25
+    environment:
+      OLLAMA_CONTEXT_LENGTH: 8192
+      OLLAMA_KEEP_ALIVE: 1h
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+volumes:
+  pgdata:
+  ollama:
+  s3data:
+  rabbitmq:

@@ -1,0 +1,21 @@
+{
+  "name": "tiketkampus-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "api:types": "npx openapi-typescript@7.13.0 ../server/internal/web/openapi.yaml -o src/api/schema.d.ts",
+    "typecheck": "tsc && tsc -p test",
+    "test": "node --test",
+    "build": "npm run typecheck && vite build"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.17.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

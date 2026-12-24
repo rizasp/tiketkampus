@@ -1,0 +1,130 @@
+import type { Messages } from "./id.ts";
+
+const rules = new Intl.PluralRules("en");
+const count = (n: number, one: string, other = `${one}s`) =>
+  `${n} ${rules.select(n) === "one" ? one : other}`;
+
+export const en: Messages = {
+  app: {
+    skip: "Skip to content", nav: "Main", events: "Events",
+    cart: (n) => n > 0 ? `Cart (${n})` : "Cart",
+    assistant: "Ask", tickets: "My tickets",
+    login: "Sign in", logout: "Sign out",
+    language: "Language", loading: "Loading...", retry: "Try again",
+    footer: "Run by the HMIF Committee",
+    update: "A new version of the app is ready.", reload: "Reload",
+  },
+  list: {
+    title: "Upcoming events", search: "Search events",
+    category: "Category", all: "All categories",
+    found: (n) => count(n, "event"), none: "No matching events.",
+  },
+  event: {
+    back: "All events", about: "About this event", info: "From the organizers",
+    order: "Order tickets", types: "Ticket type", quantity: "Quantity",
+    add: "Add to cart",
+    limit: (max) => `At most ${max} tickets per order.`,
+    closed: "Ticket sales have not opened yet.",
+    left: (n) => n === 0 ? "sold out" : `${n} left`,
+    changed: (name, left) => left === 0
+      ? `${name} tickets have just sold out. Choose another type.`
+      : `Only ${left} ${name} left. The quantity was adjusted.`,
+    poster: (title) => `Poster for ${title}`,
+  },
+  assistant: {
+    title: "Ask the assistant", question: "Question", send: "Ask",
+    stop: "Stop", thinking: "The assistant is answering...",
+    intro: "Ask about dates, prices, or practical information. For "
+      + "example: any music this week that still has tickets?",
+    privacy: "Answered by AI. Do not type personal data. Questions are "
+      + "kept for 30 days to improve the assistant.",
+    searching: { events: "Looking for events...",
+      info: "Reading the organizers' notes..." },
+    sources: "Sources:", notice: "AI answers can be wrong.",
+    helpful: "Helpful", unhelpful: "Not helpful",
+    fallback: "The assistant is unavailable. Here are plain search results.",
+    nothing: "The assistant is unavailable, and plain search found nothing.",
+    stopped: "Stopped.", cut: "The answer was cut short.",
+    failed: "The answer was interrupted. Please ask again.",
+    forget: "Delete conversation", forgotten: "Conversation deleted.",
+  },
+  price: {
+    free: "Free", soldOut: "Sold out", from: (money) => `from ${money}`,
+  },
+  cart: {
+    title: "Cart", empty: "Your cart is empty.", browse: "Browse events",
+    remove: "Remove", removeItem: (name) => `Remove ${name}`,
+    quantityOf: (name) => `Quantity of ${name}`,
+    gone: "This ticket is no longer on sale.",
+    newTotal: (money) => `The total is now ${money}.`,
+    removed: (name, money) => `${name} removed. The total is now ${money}.`,
+    total: "Total", next: "Continue to checkout",
+  },
+  checkout: {
+    title: "Review your order", as: (name) => `Ordering as ${name}`,
+    submit: "Order now", sending: "Ordering...", done: "Order placed",
+    success: (n) => `${count(n, "order")} placed.`,
+    partial: (n) => `${count(n, "order")} not placed yet.`,
+    toTickets: "Pay and view tickets",
+    queued: (n) => `You are number ${n} in the queue.`,
+    queueHelp: "This page updates itself. If you close it, you keep your "
+      + "place and the result appears in My tickets.",
+  },
+  login: {
+    title: "Sign in", email: "Email", password: "Password",
+    submit: "Sign in", wrong: "Wrong email or password.",
+    required: "Required.",
+  },
+  tickets: {
+    title: "My tickets", empty: "No orders yet.", more: "Load more",
+    cancel: "Cancel order", keep: "Keep it",
+    confirm: (title) => `Cancel your order for ${title}?`,
+    warning: "Your tickets are released and others can buy them.",
+    cancelled: (title) => `Your order for ${title} was cancelled.`,
+    codes: "E-ticket codes", pay: "Pay",
+    payBefore: (time) => `Pay before ${time}.`,
+    paid: (title) => `Your order for ${title} is paid. Tickets issued.`,
+    count: (n, type) => count(n, `${type} ticket`),
+  },
+  deadline: {
+    title: "Your time to pay is running out",
+    text: (title, time) => `Your order for ${title} is released on ${time}.`,
+    extend: "Add 10 minutes", pay: "Pay now", close: "Close",
+    extended: (time) => `New deadline: ${time}.`,
+  },
+  saved: {
+    notice: (name, time) => `The server cannot be reached. `
+      + `This is a copy of ${name}'s tickets saved on ${time}.`,
+  },
+  reminders: {
+    title: "Event reminders",
+    off: "Get a notification one day before the event starts.",
+    on: "Reminders are on for this device.",
+    denied: "Notifications are blocked. Allow them in browser settings.",
+    install: "On iPhone, add TiketKampus to your Home Screen first.",
+    start: "Remind me", stop: "Turn off reminders",
+  },
+  status: {
+    pending: "Awaiting payment", paid: "Paid",
+    cancelled: "Cancelled", expired: "Expired",
+  },
+  missing: {
+    title: "Page not found", failed: "Something went wrong",
+    home: "Back to the event list",
+  },
+  errors: {
+    network: "The server cannot be reached. Check your connection.",
+    timeout: "The server took too long to answer.",
+    "sold-out": "Not enough tickets left.",
+    "sales-closed": "Sales have closed.",
+    "not-found": "Not found.",
+    "not-cancellable": "This order can no longer be cancelled.",
+    "not-payable": "This order is no longer awaiting payment.",
+    "not-extendable": "The deadline cannot be extended again.",
+    unavailable: "This service is not available right now.",
+    unauthenticated: "Your session has ended. Please sign in again.",
+    "rate-limited": "Too many attempts. Wait a moment.",
+    "assistant-quota": "No questions left for today. Try tomorrow.",
+    other: "Something went wrong. Please try again later.",
+  },
+};

@@ -1,0 +1,36 @@
+{{define "layout"}}<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{block "title" .}}TiketKampus{{end}}</title>
+  {{block "meta" .}}{{end}}
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">Langsung ke isi</a>
+  <header class="site-header"><a href="/">TiketKampus</a></header>
+  <main id="content">{{template "content" .}}</main>
+  <footer class="site-footer">
+    <p class="meta">Dikelola Panitia HMIF</p>
+  </footer>
+</body>
+</html>{{end}}
+
+{{define "poster"}}{{with poster .}}
+<img src="{{.}}" width="640" height="360" alt="" loading="lazy">
+{{end}}{{end}}
+
+{{define "card"}}
+<article class="card">
+  {{template "poster" .}}
+  <div class="card-body">
+    <h2><a href="/events/{{.ID}}">{{.Title}}</a></h2>
+    <p class="meta">
+      <time datetime="{{iso .StartsAt}}">{{tanggal .StartsAt}}</time><br>
+      {{.Venue}}
+    </p>
+    <p class="price">{{harga .TicketTypes}}</p>
+  </div>
+</article>
+{{end}}

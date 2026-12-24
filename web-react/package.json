@@ -1,0 +1,39 @@
+{
+  "name": "tiketkampus-web-react",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "api:types": "npx openapi-typescript@7.13.0 ../server/internal/web/openapi.yaml -o src/api/schema.d.ts",
+    "typecheck": "tsc && tsc -p sw",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "build": "npm run typecheck && vite build"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.9",
+    "openapi-fetch": "0.17.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.5",
+    "uqr": "^0.1.3",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "axe-core": "^4.14.1",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.3.0",
+    "oxlint": "^1.99.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

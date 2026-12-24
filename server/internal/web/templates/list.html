@@ -1,0 +1,29 @@
+{{define "title" -}}
+{{with .Query}}Cari “{{.}}”{{else}}Acara mendatang{{end}} · TiketKampus
+{{- end}}
+
+{{define "meta"}}
+  {{if .Query}}<meta name="robots" content="noindex">{{else}}
+  <meta name="description"
+        content="Pesan tiket seminar, konser, dan lokakarya kampus.">
+  <link rel="canonical" href="{{.Canonical}}">{{end}}
+{{end}}
+
+{{define "content"}}
+<h1>Acara mendatang</h1>
+<form class="search" action="/" role="search">
+  <label for="q">Cari acara</label>
+  <input id="q" name="q" type="search" value="{{.Query}}">
+  <button type="submit">Cari</button>
+</form>
+{{with .Query}}<p>Hasil untuk “{{.}}”. <a href="/">Semua acara</a></p>{{end}}
+{{if .Events}}
+<ul class="events">
+  {{range .Events}}<li>{{template "card" .}}</li>
+  {{end}}
+</ul>
+{{else}}
+<p>Tidak ada acara yang cocok.</p>
+{{end}}
+{{with .Next}}<p><a href="{{.}}">Acara berikutnya</a></p>{{end}}
+{{end}}

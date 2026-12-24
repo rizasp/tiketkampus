@@ -1,0 +1,62 @@
+{{define "title"}}{{.Title}} · TiketKampus{{end}}
+
+{{define "meta"}}
+  <meta name="description"
+        content="{{tanggal .StartsAt}} di {{.Venue}}. {{.Description}}">
+  <link rel="canonical" href="{{.Canonical}}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{.Title}}">
+  <meta property="og:description"
+        content="{{tanggal .StartsAt}} di {{.Venue}}">
+  <meta property="og:url" content="{{.Canonical}}">
+  {{with .Image}}<meta property="og:image" content="{{.}}">{{end}}
+  <script type="application/ld+json">{{.JSONLD}}</script>
+  <script type="module" src="/static/stock.js"></script>
+{{end}}
+
+{{define "content"}}
+<p><a href="/"><span aria-hidden="true">← </span>Semua acara</a></p>
+<div class="event-page">
+  <article>
+    <h1>{{.Title}}</h1>
+    <p class="meta">
+      <time datetime="{{iso .StartsAt}}">{{tanggal .StartsAt}}</time><br>
+      {{.Venue}}
+    </p>
+    {{with poster .Event}}
+    <img src="{{.}}" width="640" height="360" alt="" fetchpriority="high">
+    {{end}}
+    <h2>Tentang acara</h2>
+    <p>{{.Description}}</p>
+  </article>
+
+  <section class="panel" aria-labelledby="tickets-title">
+    <h2 id="tickets-title">Tiket</h2>
+    {{if .Started}}<p>Acara ini sudah berlangsung.</p>
+    {{else if not .TicketTypes}}<p>Penjualan tiket belum dibuka.</p>
+    {{else}}
+    <ul class="tickets" data-event="{{.ID}}">
+      {{range .TicketTypes}}
+      <li>
+        <span class="name">{{.Name}}</span>
+        <span>{{rupiah .Price}}</span>
+        <span class="left" data-ticket="{{.ID}}">{{sisa .Left}}</span>
+      </li>
+      {{end}}
+    </ul>
+    {{end}}
+    {{with .OrderURL}}
+    <p class="buy"><a class="button" href="{{.}}">Pesan tiket</a></p>
+    {{end}}
+  </section>
+</div>
+{{with .Others}}
+<aside aria-labelledby="others-title">
+  <h2 id="others-title">Acara lain</h2>
+  <ul class="events">
+    {{range .}}<li>{{template "card" .}}</li>
+    {{end}}
+  </ul>
+</aside>
+{{end}}
+{{end}}

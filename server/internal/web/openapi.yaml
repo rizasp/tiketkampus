@@ -1,0 +1,1284 @@
+openapi: 3.1.1
+info:
+  title: API TiketKampus
+  version: 1.4.0
+  summary: Pemesanan tiket acara kampus.
+  description: |
+    API JSON untuk aplikasi web dan seluler TiketKampus.
+
+    **Autentikasi.** Masuk lewat `POST /api/v1/sessions`; server
+    mengirim cookie sesi `HttpOnly` (`sesi` saat pengembangan,
+    `__Host-sesi` di produksi) yang dikirim browser otomatis.
+
+    **Kesalahan.** Semua kesalahan memakai `application/problem+json`
+    (RFC 9457). Klien mengenali jenis masalah dari field `type`,
+    bukan dari teks `title` atau `detail`.
+
+    **Daftar.** Semua daftar berbentuk `{"items": [...], "next": ...}`.
+    Ikuti URL di `next` sampai field itu tidak ada lagi.
+
+    **Kompatibilitas.** Selama versi 1, field dan endpoint hanya
+    ditambah, tidak diubah atau dihapus. Klien wajib mengabaikan field
+    yang tidak dikenalnya dan siap menerima nilai enum baru.
+  contact:
+    name: Tim TiketKampus
+    url: https://tiket.kampus.example/docs
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8080
+    description: Pengembangan
+tags:
+  - name: acara
+    description: Acara dan jenis tiketnya
+  - name: pesanan
+    description: Pemesanan tiket oleh pengguna yang masuk
+  - name: akun
+    description: Pendaftaran dan sesi
+  - name: pengingat
+    description: Pengingat acara lewat Web Push
+  - name: pembayaran
+    description: Kabar dari gerbang pembayaran (server ke server)
+  - name: asisten
+    description: Tanya-jawab acara dengan model bahasa
+  - name: dasbor
+    description: Dasbor penyelenggara (GraphQL)
+
+paths:
+  /api/v1/events:
+    get:
+      operationId: listEvents
+      tags: [acara]
+      summary: Daftar acara mendatang
+      description: >
+        Acara yang belum dimulai, terurut dari waktu mulai terdekat.
+        Dapat disaring dengan potongan judul. Setiap acara memuat jenis
+        tiketnya.
+      parameters:
+        - name: q
+          in: query
+          description: Potongan judul, tidak sensitif huruf besar-kecil.
+          schema: { type: string, maxLength: 100 }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Satu halaman acara.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventPage' }
+        '400': { $ref: '#/components/responses/BadParameter' }
+
+  /api/v1/events/{id}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      operationId: getEvent
+      tags: [acara]
+      summary: Detail acara
+      description: >
+        Kirim ETag yang tersimpan di If-None-Match untuk mendapat 304
+        bila acara belum berubah. Jenis tiket tidak termasuk; ambil dari
+        listTicketTypes.
+      parameters:
+        - name: If-None-Match
+          in: header
+          schema: { type: string }
+      responses:
+        '200':
+          description: Acara.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Event' }
+        '304':
+          description: Acara belum berubah sejak ETag yang dikirim.
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateEvent
+      tags: [acara]
+      summary: Ubah sebagian data acara
+      description: >
+        Hanya untuk penyelenggara pemilik acara dan admin; acara milik
+        orang lain dijawab 404. Badan JSON Merge Patch (RFC 7396): field
+        yang tidak dikirim tidak berubah, null ditolak 422 (semua field
+        wajib). If-Match wajib berisi ETag dari GET terakhir.
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/EventPatch' }
+      responses:
+        '200':
+          description: Acara setelah diubah, dengan ETag baru.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Event' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/StaleVersion' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '428': { $ref: '#/components/responses/IfMatchRequired' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/events/{id}/ticket-types:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      operationId: listTicketTypes
+      tags: [acara]
+      summary: Jenis tiket sebuah acara beserta sisa kuotanya
+      responses:
+        '200':
+          description: Semua jenis tiket acara (tanpa paging).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TicketTypeList' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/events/{id}/ticket-types/stream:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      operationId: streamTicketTypes
+      tags: [acara]
+      summary: Sisa kuota yang terus diperbarui (server-sent events)
+      description: >
+        Koneksi dibiarkan terbuka. Setiap pesan adalah keadaan lengkap:
+        data-nya satu objek JSON berbentuk TicketTypeList, sama dengan
+        jawaban listTicketTypes. Pesan pertama langsung dikirim. Baris
+        komentar setiap 20 detik menjaga koneksi tetap hidup.
+      responses:
+        '200':
+          description: Aliran pesan tanpa akhir.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /api/v1/events/{id}/info:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      operationId: getEventInfo
+      tags: [acara]
+      summary: Tanya-jawab dari panitia
+      responses:
+        '200':
+          description: Semua tanya-jawab, menurut urutan dari panitia.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventInfoList' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: setEventInfo
+      tags: [acara]
+      summary: Ganti seluruh tanya-jawab acara
+      description: >
+        Hanya untuk penyelenggara pemilik acara dan admin. If-Match berisi
+        ETag acara dan versinya naik satu. Asisten memakai isi yang baru
+        beberapa detik kemudian.
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventInfoList' }
+      responses:
+        '200':
+          description: Tanya-jawab setelah diganti, dengan ETag baru.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventInfoList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/StaleVersion' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '428': { $ref: '#/components/responses/IfMatchRequired' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/events/{id}/poster:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      operationId: getEventPoster
+      tags: [acara]
+      summary: Gambar poster acara
+      description: >
+        Mengalihkan ke URL bertanda tangan di object storage yang
+        berlaku satu jam. Cocok dipakai langsung di `<img src>`.
+      responses:
+        '302':
+          description: Pengalihan ke berkas poster.
+          headers:
+            Location:
+              description: URL bertanda tangan.
+              schema: { type: string, format: uri }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    put:
+      operationId: setEventPoster
+      tags: [acara]
+      summary: Pasang poster yang sudah diunggah
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [key]
+              properties:
+                key:
+                  type: string
+                  description: Nilai key dari createPosterUpload.
+      responses:
+        '200':
+          description: Acara dengan poster barunya.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Event' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /api/v1/events/{id}/poster-uploads:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    post:
+      operationId: createPosterUpload
+      tags: [acara]
+      summary: Minta izin mengunggah poster langsung ke object storage
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [content_type, size]
+              properties:
+                content_type:
+                  type: string
+                  enum: [image/jpeg, image/png, image/webp]
+                size:
+                  type: integer
+                  minimum: 1
+                  maximum: 2097152
+                  description: Ukuran berkas dalam byte (maks. 2 MiB).
+      responses:
+        '201':
+          description: URL bertanda tangan untuk PUT berkas.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PosterUpload' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /api/v1/users:
+    post:
+      operationId: register
+      tags: [akun]
+      summary: Daftar akun baru (peran attendee)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Registration' }
+      responses:
+        '201':
+          description: Akun dibuat. Belum masuk; panggil login.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/users/me:
+    get:
+      operationId: getMe
+      tags: [akun]
+      summary: Pengguna yang sedang masuk
+      security:
+        - cookieSession: []
+      responses:
+        '200':
+          description: Data pengguna.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /api/v1/sessions:
+    post:
+      operationId: login
+      tags: [akun]
+      summary: Masuk dengan email dan kata sandi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '201':
+          description: Sesi dibuat; cookie sesi dikirim di Set-Cookie.
+          headers:
+            Set-Cookie:
+              description: Cookie sesi HttpOnly, SameSite=Lax.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/sessions/current:
+    delete:
+      operationId: logout
+      tags: [akun]
+      summary: Keluar dan hapus sesi di server
+      security:
+        - cookieSession: []
+      responses:
+        '204':
+          description: Sesi dihapus.
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/orders:
+    get:
+      operationId: listMyOrders
+      tags: [pesanan]
+      summary: Pesanan milik sendiri, terbaru dulu
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Satu halaman pesanan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderPage' }
+        '400': { $ref: '#/components/responses/BadParameter' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      operationId: placeOrder
+      tags: [pesanan]
+      summary: Pesan tiket
+      description: >
+        Kuota diperiksa dan dikurangi secara atomik. Kirim
+        Idempotency-Key yang sama bila mengulang request yang
+        responsnya tidak diterima: pesanan tidak akan dibuat dua kali.
+
+        Tiket yang ramai dijual lewat antrean: jawabannya 202 dan
+        hasilnya diikuti di Location. Untuk tiket itu Prefer:
+        respond-async dan Idempotency-Key wajib; tanpa keduanya
+        jawabannya 409 (.../queue-only). Tiket lain mengabaikan Prefer.
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: Prefer
+          in: header
+          description: respond-async = siap menerima 202 (RFC 7240).
+          schema: { type: string }
+          example: respond-async
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderRequest' }
+      responses:
+        '201':
+          description: >
+            Pesanan dibuat, atau pesanan lama (Idempotency-Key sama) dalam
+            keadaan terkininya, bukan salinan respons pertama.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+            Idempotent-Replayed:
+              description: >
+                Bernilai true bila pesanan ini dibuat oleh request
+                sebelumnya dengan Idempotency-Key yang sama.
+              schema: { type: string, enum: ['true'] }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '202':
+          description: >
+            Masuk antrean. Belum tentu berhasil: tanyakan Location
+            setelah Retry-After detik.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+            Retry-After: { $ref: '#/components/headers/RetryAfter' }
+            Preference-Applied:
+              description: Selalu respond-async.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaceInQueue' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/orders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      operationId: getOrder
+      tags: [pesanan]
+      summary: Detail pesanan milik sendiri
+      description: Pesanan milik orang lain dijawab 404.
+      security:
+        - cookieSession: []
+      responses:
+        '200':
+          description: Pesanan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/orders/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: cancelOrder
+      tags: [pesanan]
+      summary: Batalkan pesanan dan kembalikan kuotanya
+      description: Hanya pesanan yang belum dibayar atau yang gratis.
+      security:
+        - cookieSession: []
+      responses:
+        '204':
+          description: Pesanan dibatalkan.
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/orders/{id}/payment:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: payOrder
+      tags: [pesanan]
+      summary: Minta alamat halaman bayar
+      security:
+        - cookieSession: []
+      responses:
+        '201':
+          description: Buka url di browser pembeli.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: { type: string, format: uri }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /api/v1/orders/{id}/extend:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: extendOrder
+      tags: [pesanan]
+      summary: Perpanjang batas waktu pembayaran
+      description: Paling banyak sepuluh kali untuk satu pesanan.
+      security:
+        - cookieSession: []
+      responses:
+        '200':
+          description: Pesanan dengan batas waktu barunya.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/order-requests/{id}:
+    get:
+      operationId: getOrderRequest
+      tags: [pesanan]
+      summary: Status satu tempat di antrean penjualan
+      description: Tempat milik orang lain dijawab 404.
+      security:
+        - cookieSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Status terkini.
+          headers:
+            Retry-After:
+              description: >
+                Detik sebelum bertanya lagi; hanya ada selama queued.
+              schema: { type: integer }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaceInQueue' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/payments/webhook:
+    post:
+      operationId: receivePayment
+      tags: [pembayaran]
+      summary: Terima kabar pembayaran
+      description: >
+        Dipanggil gerbang pembayaran, bukan browser. Ditandatangani
+        menurut Standard Webhooks. Kabar dengan webhook-id yang sama
+        boleh dikirim berulang; jawaban selain 2xx berarti kirim lagi.
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          schema: { type: string }
+        - name: webhook-timestamp
+          in: header
+          required: true
+          schema: { type: string }
+        - name: webhook-signature
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentNews' }
+      responses:
+        '204':
+          description: Kabar sudah tersimpan.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/push/key:
+    get:
+      operationId: getPushKey
+      tags: [pengingat]
+      summary: Kunci publik VAPID untuk pushManager.subscribe()
+      security:
+        - cookieSession: []
+      responses:
+        '200':
+          description: Kunci publik server ini.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [public_key]
+                properties:
+                  public_key: { type: string }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /api/v1/push/subscriptions:
+    post:
+      operationId: subscribePush
+      tags: [pengingat]
+      summary: Simpan langganan push browser ini
+      description: Mengirim langganan yang sama lagi memperbaruinya.
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushSubscription' }
+      responses:
+        '204':
+          description: Langganan disimpan.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      operationId: unsubscribePush
+      tags: [pengingat]
+      summary: Hapus langganan push browser ini
+      security:
+        - cookieSession: []
+      parameters:
+        - name: endpoint
+          in: query
+          required: true
+          description: Alamat langganan yang dihapus.
+          schema: { type: string, minLength: 1 }
+      responses:
+        '204':
+          description: Langganan sudah tidak ada.
+        '400': { $ref: '#/components/responses/BadParameter' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /api/v1/assistant/messages:
+    post:
+      operationId: askAssistant
+      tags: [asisten]
+      summary: Bertanya kepada asisten (server-sent events)
+      description: |
+        Jawabannya aliran peristiwa; `data` selalu JSON.
+
+        - `start`: `{"id", "conversation_id"}`. Kirim `conversation_id`
+          itu lagi untuk bertanya lanjutan.
+        - `status`: `"events"` atau `"info"`, yang sedang dicari. Teks
+          sebelumnya boleh dihapus.
+        - `text`: potongan jawaban. Teks biasa, bukan HTML.
+        - `offer`: tawaran tiket (AssistantOffer). Belum ada pesanan.
+        - `done`: `{"id", "sources": [{"event_id", "title"}], "cut"}`.
+        - `results`: model tidak dapat dipakai; isinya acara hasil
+          pencarian biasa (AssistantResult[]).
+        - `error`: `"stopped"`, `"interrupted"`, atau `"unavailable"`.
+
+        Tepat satu dari tiga yang terakhir menutup aliran. Klien
+        mengabaikan peristiwa yang tidak dikenalnya.
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssistantQuestion' }
+      responses:
+        '200':
+          description: Aliran peristiwa.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /api/v1/assistant/messages/{id}/rating:
+    parameters:
+      - $ref: '#/components/parameters/Uuid'
+    put:
+      operationId: rateAnswer
+      tags: [asisten]
+      summary: Menilai sebuah jawaban
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating:
+                  type: integer
+                  enum: [1, -1]
+                  description: 1 membantu, -1 tidak membantu.
+      responses:
+        '204':
+          description: Dicatat.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /api/v1/assistant/conversations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Uuid'
+    delete:
+      operationId: forgetConversation
+      tags: [asisten]
+      summary: Menghapus isi percakapan
+      security:
+        - cookieSession: []
+      responses:
+        '204':
+          description: Pertanyaan dan jawabannya sudah dihapus.
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /api/v1/graphql:
+    post:
+      operationId: dashboardGraphQL
+      tags: [dasbor]
+      summary: Dasbor penyelenggara (GraphQL)
+      description: >
+        Endpoint GraphQL hanya-baca untuk penyelenggara dan admin.
+        Skemanya ada di internal/graph/schema.graphqls. Biaya query
+        dibatasi; query yang terlalu mahal ditolak sebelum dijalankan.
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string }
+                operationName: { type: string }
+                variables: { type: object }
+      responses:
+        '200':
+          description: Hasil GraphQL (dapat memuat field errors).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: [object, 'null'] }
+                  errors: { type: array, items: { type: object } }
+        '400': { $ref: '#/components/responses/GraphQLError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/GraphQLError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+components:
+  securitySchemes:
+    cookieSession:
+      type: apiKey
+      in: cookie
+      name: sesi
+      description: >
+        Cookie sesi dari login. Di produksi namanya __Host-sesi.
+
+  parameters:
+    EventId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    Uuid:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    OrderId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    Limit:
+      name: limit
+      in: query
+      description: Jumlah item per halaman.
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Cursor:
+      name: cursor
+      in: query
+      description: >
+        Nilai buram dari URL di field next. Jangan disusun sendiri.
+        Cursor terikat pada q; bila dipakai dengan q lain, dijawab 400.
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      description: >
+        Kunci unik per niat memesan, mis. UUID acak, sebagai String
+        Structured Field ("..."). Berlaku per pengguna.
+      schema: { type: string, minLength: 1, maxLength: 257 }
+      example: '"8e03978e-40d5-43e8-bc93-6894a57f9324"'
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: ETag dari GET terakhir, mis. "v3".
+      schema: { type: string }
+
+  headers:
+    ETag:
+      description: Validator kuat versi acara, mis. "v3".
+      schema: { type: string }
+    Location:
+      description: URL resource yang baru dibuat.
+      schema: { type: string }
+    RetryAfter:
+      description: Detik yang harus ditunggu sebelum mencoba lagi.
+      schema: { type: integer }
+
+  schemas:
+    PushSubscription:
+      type: object
+      description: Hasil PushSubscription.toJSON() ditambah bahasa.
+      required: [endpoint, keys, lang]
+      properties:
+        endpoint: { type: string, format: uri }
+        keys:
+          type: object
+          required: [p256dh, auth]
+          properties:
+            p256dh: { type: string }
+            auth: { type: string }
+        lang: { type: string, enum: [id, en] }
+    Event:
+      type: object
+      required: [id, title, venue, starts_at, description, category,
+                 organizer_id]
+      properties:
+        id: { type: integer, examples: [1] }
+        title: { type: string, examples: [Seminar Nasional Teknologi Web] }
+        venue: { type: string, examples: [Aula Timur] }
+        starts_at:
+          type: string
+          format: date-time
+          examples: ['2027-01-15T09:00:00+07:00']
+        description: { type: string }
+        category: { type: string, examples: [Seminar] }
+        organizer_id: { type: integer }
+        poster_url:
+          type: string
+          description: Ada hanya bila acara sudah punya poster.
+          examples: [/api/v1/events/1/poster]
+    EventInfoList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            required: [question, answer]
+            properties:
+              question: { type: string, minLength: 1, maxLength: 200 }
+              answer: { type: string, minLength: 1, maxLength: 1000 }
+    AssistantQuestion:
+      type: object
+      required: [question]
+      properties:
+        question: { type: string, minLength: 1, maxLength: 500 }
+        conversation_id: { type: string, format: uuid }
+    AssistantOffer:
+      type: object
+      required: [event_id, event_title, ticket_type_id, name, price, left,
+        quantity]
+      properties:
+        event_id: { type: integer }
+        event_title: { type: string }
+        ticket_type_id: { type: integer }
+        name: { type: string }
+        price: { type: integer }
+        left: { type: integer }
+        quantity: { type: integer, minimum: 1, maximum: 4 }
+    AssistantResult:
+      type: object
+      required: [id, title, venue, starts_at]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        venue: { type: string }
+        starts_at: { type: string, format: date-time }
+    EventItem:
+      description: Acara di dalam daftar, beserta jenis tiketnya.
+      allOf:
+        - $ref: '#/components/schemas/Event'
+        - type: object
+          required: [ticket_types]
+          properties:
+            ticket_types:
+              type: array
+              description: >
+                Sisa kuota di sini boleh tertinggal sampai satu menit
+                (max-age=60). Angka terbaru ada di listTicketTypes.
+              items: { $ref: '#/components/schemas/TicketType' }
+    EventPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+        venue: { type: string, minLength: 1, maxLength: 120 }
+        starts_at: { type: string, format: date-time }
+        description: { type: string, maxLength: 2000 }
+    EventPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/EventItem' }
+        next: { $ref: '#/components/schemas/NextLink' }
+    NextLink:
+      type: string
+      description: URL halaman berikutnya; tidak ada di halaman terakhir.
+      examples:
+        - /api/v1/events?cursor=MS4xODAwMDAwMDAwMDAwMDAwLjIuZTNiMGM0NDI&limit=2
+    TicketType:
+      type: object
+      required: [id, name, price, left]
+      properties:
+        id: { type: integer }
+        name: { type: string, examples: [Mahasiswa] }
+        price:
+          type: integer
+          minimum: 0
+          description: Harga satu tiket dalam rupiah (tanpa desimal).
+          examples: [25000]
+        left:
+          type: integer
+          minimum: 0
+          description: Sisa kuota saat respons dibuat.
+    TicketTypeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/TicketType' }
+    OrderRequest:
+      type: object
+      additionalProperties: false
+      required: [ticket_type_id, quantity]
+      properties:
+        ticket_type_id: { type: integer, minimum: 1 }
+        quantity: { type: integer, minimum: 1, maximum: 4 }
+    OrderEvent:
+      description: >
+        Ringkasan acara, agar pesanan tetap terbaca setelah acaranya
+        lewat dan tidak lagi muncul di daftar acara.
+      type: object
+      required: [id, title, venue, starts_at]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        venue: { type: string }
+        starts_at: { type: string, format: date-time }
+    Order:
+      type: object
+      required: [id, event, ticket_type_id, ticket_type, quantity,
+        unit_price, total, status, created_at, tickets]
+      properties:
+        id: { type: integer }
+        event: { $ref: '#/components/schemas/OrderEvent' }
+        ticket_type_id: { type: integer }
+        ticket_type:
+          type: string
+          description: Nama jenis tiket.
+          examples: [Mahasiswa]
+        quantity: { type: integer }
+        unit_price: { type: integer, description: Rupiah. }
+        total: { type: integer, description: Rupiah. }
+        status:
+          type: string
+          description: >
+            Nilai baru dapat ditambahkan kelak; klien harus menangani
+            nilai yang tidak dikenalnya.
+          enum: [pending, paid, cancelled, expired]
+        created_at: { type: string, format: date-time }
+        tickets:
+          type: array
+          description: >
+            Kode e-tiket, satu per kursi. Kosong sampai pesanan lunas.
+          items: { type: string, examples: [TK-7Q4ZK2M9XA3B] }
+        deadline: { $ref: '#/components/schemas/Deadline' }
+    Deadline:
+      type: object
+      description: >
+        Batas pembayaran; hanya ada selama status pending. Hitung mundur
+        dari expires_in, karena jam perangkat belum tentu benar.
+      required: [expires_at, expires_in, can_extend]
+      properties:
+        expires_at: { type: string, format: date-time }
+        expires_in:
+          type: integer
+          minimum: 0
+          description: Sisa detik saat respons dibuat.
+        can_extend: { type: boolean }
+    PlaceInQueue:
+      type: object
+      description: Satu tempat di antrean penjualan.
+      required: [id, state]
+      properties:
+        id: { type: string }
+        state: { type: string, enum: [queued, succeeded, failed] }
+        position:
+          type: integer
+          minimum: 1
+          description: 1 = giliran berikutnya; hanya ada selama queued.
+        order_id:
+          type: integer
+          description: Pesanan yang dibuat; hanya ada bila succeeded.
+        problem:
+          type: string
+          description: >
+            Alasan failed: bagian akhir type di Problem.
+          examples: [sold-out]
+    PaymentNews:
+      type: object
+      required: [type, data]
+      properties:
+        type: { type: string, examples: [payment.succeeded] }
+        timestamp: { type: string, format: date-time }
+        data:
+          type: object
+          required: [order_id, amount]
+          properties:
+            order_id: { type: integer }
+            amount: { type: integer, description: Rupiah. }
+    OrderPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Order' }
+        next: { $ref: '#/components/schemas/NextLink' }
+    User:
+      type: object
+      required: [id, email, name, role]
+      properties:
+        id: { type: integer }
+        email: { type: string, format: email }
+        name: { type: string }
+        role: { type: string, enum: [attendee, organizer, admin] }
+    Registration:
+      type: object
+      additionalProperties: false
+      required: [email, name, password]
+      properties:
+        email: { type: string, format: email }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        password: { type: string, minLength: 15, maxLength: 128 }
+    Credentials:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string }
+        password: { type: string }
+    PosterUpload:
+      type: object
+      required: [key, method, url, headers, expires_at]
+      properties:
+        key: { type: string, examples: [events/1/poster-ab12.png] }
+        method: { type: string, enum: [PUT] }
+        url: { type: string, format: uri }
+        headers:
+          type: object
+          additionalProperties: { type: string }
+        expires_at: { type: string, format: date-time }
+    Problem:
+      type: object
+      description: Problem Details for HTTP APIs (RFC 9457).
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: >
+            Jenis masalah; inilah yang dibaca program klien.
+          examples: ['https://tiket.kampus.example/problems/sold-out']
+        title: { type: string, description: Ringkasan untuk manusia. }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        detail: { type: string, description: Penjelasan kejadian ini. }
+        instance: { type: string, description: Path request. }
+        request_id:
+          type: string
+          description: ID request, sama dengan header X-Request-Id.
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/FieldError' }
+    FieldError:
+      type: object
+      required: [detail]
+      properties:
+        pointer:
+          type: string
+          description: JSON Pointer (RFC 6901) ke field badan request.
+          examples: [/quantity]
+        parameter:
+          type: string
+          description: Nama parameter query yang salah.
+          examples: [limit]
+        detail: { type: string }
+
+  responses:
+    GraphQLError:
+      description: Query tidak dapat dibaca (400) atau tidak sah (422).
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [errors]
+            properties:
+              data: { type: [object, 'null'] }
+              errors: { type: array, items: { type: object } }
+    BadRequest:
+      description: >
+        JSON rusak, field tidak dikenal, atau header tidak valid
+        (type .../problems/bad-request).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    BadParameter:
+      description: Parameter query tidak valid (.../invalid-parameter).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthenticated:
+      description: Belum masuk atau sesi kedaluwarsa (.../unauthenticated).
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, examples: ['Cookie realm="TiketKampus"'] }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: >
+        Peran tidak mencukupi, atau request lintas situs ditolak
+        (.../forbidden).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: >
+        Resource tidak ada atau bukan milik pengguna (.../not-found).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: >
+        Bertentangan dengan keadaan resource: .../sold-out,
+        .../sales-closed, .../queue-only, .../not-payable,
+        .../not-extendable, .../not-cancellable, atau .../email-taken.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    StaleVersion:
+      description: >
+        If-Match tidak cocok dengan versi terkini (.../stale-version).
+        Ambil ulang resource, lalu terapkan perubahan lagi.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooLarge:
+      description: Badan pesan melebihi 64 KiB (.../too-large).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    UnsupportedMediaType:
+      description: Content-Type salah (.../unsupported-media-type).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Validation:
+      description: >
+        Masukan tidak valid (.../validation) dengan rincian per field
+        di errors, atau Idempotency-Key dipakai ulang untuk isi yang
+        berbeda (.../idempotency-key-reused).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    IfMatchRequired:
+      description: Header If-Match tidak dikirim (.../if-match-required).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    RateLimited:
+      description: Terlalu banyak request (.../rate-limited).
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unavailable:
+      description: >
+        Fiturnya belum dikonfigurasi atau sedang penuh
+        (.../unavailable).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }

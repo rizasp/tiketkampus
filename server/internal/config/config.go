@@ -1,0 +1,210 @@
+// Package config membaca konfigurasi dari variabel lingkungan.
+package config
+
+import (
+	"cmp"
+	"fmt"
+	"math"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+
+	"tiketkampus/internal/assistant"
+	"tiketkampus/internal/eticket"
+	"tiketkampus/internal/llm"
+	"tiketkampus/internal/payment"
+	"tiketkampus/internal/push"
+	"tiketkampus/internal/storage"
+)
+
+type Config struct {
+	Addr            string         // alamat dengar, mis. ":8080"
+	Env             string         // "development" atau "production"
+	ShutdownTimeout time.Duration  // batas waktu graceful shutdown
+	WebDir          string         // hasil build web-react/ (opsional)
+	DatabaseURL     string         // mis. postgres://user:pass@host/db
+	S3              storage.Config // kosong = fitur poster dimatikan
+	Push            push.Config    // kosong = pengingat dimatikan
+	Payment         payment.Config // kosong = pembayaran dimatikan
+	AMQPURL         string         // hanya dibutuhkan worker
+	Mail            eticket.Mailer // hanya dibutuhkan worker
+	Assistant       Assistant      // URL kosong = asisten dimatikan
+	CORSOrigins     []string       // mis. http://localhost:5173
+	BaseURL         string         // alamat publik, tanpa / di akhir
+	RateLimit       float64        // perubahan data per detik, per orang
+}
+
+// Assistant mengatur model bahasa dan model embedding. Keduanya boleh
+// berada di alamat yang berbeda.
+type Assistant struct {
+	Chat, Embed llm.Client
+	Price       assistant.Price
+	Limits      assistant.Limits
+}
+
+// loadAssistant: bawaannya cocok untuk Ollama di komputer sendiri.
+func loadAssistant(getenv func(string) string) (Assistant, error) {
+	or := func(name, fallback string) string {
+		return cmp.Or(getenv(name), fallback)
+	}
+	url, key := getenv("TIKET_LLM_URL"), getenv("TIKET_LLM_KEY")
+	a := Assistant{
+		Chat: llm.Client{BaseURL: url, Key: key,
+			Model:  or("TIKET_LLM_MODEL", "qwen3.5:4b"),
+			Effort: getenv("TIKET_LLM_EFFORT")},
+		Embed: llm.Client{BaseURL: or("TIKET_EMBED_URL", url),
+			Key:   getenv("TIKET_EMBED_KEY"),
+			Model: or("TIKET_EMBED_MODEL", "embeddinggemma")},
+	}
+	if getenv("TIKET_EMBED_URL") == "" {
+		a.Embed.Key = key // alamatnya sama, jadi kuncinya juga
+	}
+	// Harga model dalam dolar per sejuta token: masuk,cache,keluar.
+	var in, cached, out, budget float64
+	_, err := fmt.Sscanf(or("TIKET_LLM_PRICE", "0,0,0"), "%g,%g,%g",
+		&in, &cached, &out)
+	if err != nil || min(in, cached, out) < 0 {
+		return a, fmt.Errorf("TIKET_LLM_PRICE: contoh 0.10,0.01,0.50")
+	}
+	a.Price = assistant.Price{Input: nano(in), Cached: nano(cached),
+		Output: nano(out)}
+	_, err = fmt.Sscanf(or("TIKET_LLM_BUDGET", "1"), "%g", &budget)
+	if err != nil || budget < 0 {
+		return a, fmt.Errorf("TIKET_LLM_BUDGET: dolar per hari, mis. 1")
+	}
+	a.Limits = assistant.Limits{PerUser: 30, Parallel: 4,
+		Budget: int64(budget * 1e9)}
+	return a, nil
+}
+
+// nano mengubah dolar per sejuta token menjadi nanodolar per token.
+func nano(perMillion float64) int64 {
+	return int64(math.Round(perMillion * 1000))
+}
+
+// Load membaca TIKET_* dari lingkungan; getenv disuntikkan agar
+// fungsi ini mudah diuji tanpa mengubah lingkungan proses.
+func Load(getenv func(string) string) (Config, error) {
+	c := Config{
+		Addr:            ":8080",
+		Env:             "development",
+		ShutdownTimeout: 10 * time.Second,
+		BaseURL:         "http://localhost:8080",
+		WebDir:          getenv("TIKET_WEB_DIR"),
+		DatabaseURL:     getenv("TIKET_DATABASE_URL"),
+		S3: storage.Config{
+			Endpoint:  getenv("TIKET_S3_ENDPOINT"),
+			Region:    getenv("TIKET_S3_REGION"),
+			Bucket:    getenv("TIKET_S3_BUCKET"),
+			AccessKey: getenv("TIKET_S3_ACCESS_KEY"),
+			SecretKey: getenv("TIKET_S3_SECRET_KEY"),
+		},
+	}
+	if c.S3.Region == "" {
+		c.S3.Region = "us-east-1"
+	}
+	if c.S3.Bucket != "" &&
+		(c.S3.AccessKey == "" || c.S3.SecretKey == "") {
+		return c, fmt.Errorf("TIKET_S3_BUCKET diisi tanpa " +
+			"TIKET_S3_ACCESS_KEY dan TIKET_S3_SECRET_KEY")
+	}
+	// Kunci VAPID dibuat sekali dengan: tiketkampus vapid
+	c.Push = push.Config{
+		PublicKey:  getenv("TIKET_VAPID_PUBLIC_KEY"),
+		PrivateKey: getenv("TIKET_VAPID_PRIVATE_KEY"),
+		Subject:    getenv("TIKET_VAPID_SUBJECT"),
+	}
+	if c.Push.PublicKey != "" &&
+		(c.Push.PrivateKey == "" || c.Push.Subject == "") {
+		return c, fmt.Errorf("TIKET_VAPID_PUBLIC_KEY diisi tanpa " +
+			"TIKET_VAPID_PRIVATE_KEY dan TIKET_VAPID_SUBJECT")
+	}
+	c.Payment = payment.Config{
+		URL:    getenv("TIKET_PAYMENT_URL"),
+		Secret: getenv("TIKET_PAYMENT_SECRET"),
+	}
+	if c.Payment.URL != "" && len(c.Payment.Secret) < 24 {
+		return c, fmt.Errorf("TIKET_PAYMENT_URL diisi tanpa " +
+			"TIKET_PAYMENT_SECRET (paling sedikit 24 karakter)")
+	}
+	var err error
+	if c.Assistant, err = loadAssistant(getenv); err != nil {
+		return c, err
+	}
+	_, err = fmt.Sscanf(cmp.Or(getenv("TIKET_RATE_LIMIT"), "2"), "%g",
+		&c.RateLimit)
+	if err != nil || c.RateLimit <= 0 {
+		return c, fmt.Errorf("TIKET_RATE_LIMIT: per detik, mis. 2")
+	}
+	c.AMQPURL = getenv("TIKET_AMQP_URL")
+	c.Mail = eticket.Mailer{
+		Addr:     getenv("TIKET_SMTP_ADDR"),
+		User:     getenv("TIKET_SMTP_USER"),
+		Password: getenv("TIKET_SMTP_PASSWORD"),
+		From:     getenv("TIKET_MAIL_FROM"),
+	}
+	if c.DatabaseURL == "" {
+		return c, fmt.Errorf("TIKET_DATABASE_URL wajib diisi")
+	}
+	if v := getenv("TIKET_ADDR"); v != "" {
+		c.Addr = v
+	}
+	if v := getenv("TIKET_ENV"); v != "" {
+		if v != "development" && v != "production" {
+			return c, fmt.Errorf("TIKET_ENV tidak dikenal: %q", v)
+		}
+		c.Env = v
+	}
+	// TIKET_CORS_ORIGINS: daftar origin dipisah koma yang boleh
+	// memanggil API dari JavaScript di origin lain (Subbab 10.5).
+	for _, o := range strings.Split(getenv("TIKET_CORS_ORIGINS"), ",") {
+		if o = strings.TrimSpace(o); o == "" {
+			continue
+		}
+		if !isOrigin(o) {
+			return c, fmt.Errorf("TIKET_CORS_ORIGINS: origin tidak "+
+				"valid: %q (contoh: https://app.kampus.example)", o)
+		}
+		c.CORSOrigins = append(c.CORSOrigins, o)
+	}
+	// TIKET_BASE_URL dipakai di tautan canonical dan pratinjau tautan.
+	// Host dari request tidak dipakai karena dapat diisi siapa saja.
+	if v := getenv("TIKET_BASE_URL"); v != "" {
+		if !isOrigin(v) {
+			return c, fmt.Errorf("TIKET_BASE_URL tidak valid: %q "+
+				"(contoh: https://tiket.kampus.example)", v)
+		}
+		c.BaseURL = v
+	} else if c.Env == "production" {
+		return c, fmt.Errorf("TIKET_BASE_URL wajib diisi di produksi")
+	}
+	if v := getenv("TIKET_SHUTDOWN_TIMEOUT"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return c, fmt.Errorf("TIKET_SHUTDOWN_TIMEOUT: %w", err)
+		}
+		c.ShutdownTimeout = d
+	}
+	return c, nil
+}
+
+// CheckWorker memeriksa yang hanya dibutuhkan perintah worker.
+func (c Config) CheckWorker() error {
+	if c.AMQPURL == "" || c.Mail.Addr == "" ||
+		!strings.Contains(c.Mail.From, "@") {
+		return fmt.Errorf("worker membutuhkan TIKET_AMQP_URL, " +
+			"TIKET_SMTP_ADDR, dan TIKET_MAIL_FROM")
+	}
+	return nil
+}
+
+// isOrigin memeriksa bentuk skema://host[:port], tanpa path.
+func isOrigin(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") &&
+		u.Host != "" && u.Path == "" && u.RawQuery == ""
+}
+
+// FromEnv adalah Load dengan lingkungan proses yang sebenarnya.
+func FromEnv() (Config, error) { return Load(os.Getenv) }

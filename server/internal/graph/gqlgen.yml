@@ -1,0 +1,26 @@
+# Konfigurasi gqlgen. Jalankan ulang setelah schema berubah:
+#   go tool gqlgen generate
+schema:
+  - schema.graphqls
+exec:
+  filename: generated.go
+  package: graph
+# Tanpa bagian "resolver": gqlgen tidak menyentuh resolver.go yang
+# kita tulis sendiri; kompiler memastikan semua resolver ada.
+models:
+  ID:
+    model: github.com/99designs/gqlgen/graphql.IntID
+  Event:
+    model: tiketkampus/internal/dashboard.Event
+    fields:
+      ticketTypes: { resolver: true }
+      revenue: { resolver: true }
+  TicketType:
+    model: tiketkampus/internal/dashboard.TicketType
+    fields:
+      sales: { resolver: true }
+  Sales:
+    model: tiketkampus/internal/dashboard.Sales
+# Daftar berisi nilai, bukan pointer: []dashboard.Event.
+omit_slice_element_pointers: true
+resolvers_always_return_pointers: false

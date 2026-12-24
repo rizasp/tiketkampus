@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acara mendatang · TiketKampus</title>
+  <meta name="description"
+        content="Pesan tiket seminar, konser, dan lokakarya kampus di sini.">
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="src/list.ts"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Langsung ke isi</a>
+
+  <header class="site-header">
+    <a href="./">TiketKampus</a>
+  </header>
+
+  <main id="content">
+    <h1>Acara mendatang</h1>
+
+    <form class="filters" id="filters" role="search">
+      <div class="field">
+        <label for="q">Cari acara</label>
+        <input id="q" name="q" type="search" autocomplete="off">
+      </div>
+      <div class="field" id="category-field" hidden>
+        <label for="category">Kategori</label>
+        <select id="category" name="category">
+          <option value="">Semua kategori</option>
+        </select>
+      </div>
+    </form>
+
+    <p id="status" role="status">Memuat acara...</p>
+    <button class="secondary" id="retry" type="button" hidden>
+      Coba lagi
+    </button>
+    <noscript><p>Daftar acara memerlukan JavaScript.</p></noscript>
+
+    <ul class="events" id="events"></ul>
+
+    <template id="event-card">
+      <li>
+        <article class="card">
+          <div class="card-body">
+            <h2><a href="event.html"></a></h2>
+            <p class="meta">
+              <span class="when"></span><br>
+              <span class="venue"></span>
+            </p>
+            <p class="price"></p>
+          </div>
+        </article>
+      </li>
+    </template>
+  </main>
+
+  <footer class="site-footer">
+    <p class="meta">Dikelola Panitia HMIF</p>
+  </footer>
+</body>
+</html>

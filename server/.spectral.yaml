@@ -1,0 +1,48 @@
+# Pedoman gaya API TiketKampus, diperiksa otomatis oleh Spectral:
+#   npx @stoplight/spectral-cli@6.17.1 lint internal/web/openapi.yaml
+extends: [[spectral:oas, recommended]]
+rules:
+  # Aturan bawaan yang kita naikkan dari peringatan menjadi kesalahan.
+  operation-operationId: error
+  operation-description: off # summary sudah cukup untuk operasi kecil
+
+  tiket-path-kebab-case:
+    description: Segmen path memakai huruf kecil dan tanda hubung.
+    severity: error
+    given: $.paths[*]~
+    then:
+      function: pattern
+      functionOptions:
+        match: '^(/([a-z0-9.-]+|\{[a-z_]+\}))+$'
+
+  tiket-property-snake-case:
+    description: Nama field JSON memakai snake_case.
+    severity: error
+    given: $.components.schemas[*].properties[*]~
+    then:
+      function: casing
+      functionOptions: { type: snake }
+
+  tiket-error-problem-json:
+    description: Respons 4xx dan 5xx memakai application/problem+json.
+    severity: error
+    given: $.paths[*][*].responses[?(@property.match(/^[45]/))].content
+    then:
+      field: application/problem+json
+      function: truthy
+
+  tiket-collection-envelope:
+    description: Skema daftar (*Page, *List) berbentuk {items, next}.
+    severity: error
+    given: $.components.schemas[?(@property.match(/(Page|List)$/))]
+    then:
+      field: required
+      function: schema
+      functionOptions:
+        schema: { type: array, contains: { const: items } }
+
+# GraphQL punya bentuk kesalahannya sendiri, menurut spesifikasinya.
+overrides:
+  - files: ['**#/components/responses/GraphQLError']
+    rules:
+      tiket-error-problem-json: off
