@@ -187,7 +187,8 @@ func TestProblemDetails(t *testing.T) {
 	var p Problem
 	json.NewDecoder(rec.Body).Decode(&p)
 	if rec.Code != 404 || p.Status != 404 ||
-		rec.Header().Get("Content-Type") != "application/problem+json" ||
+		rec.Result().Header.Get("Content-Type") !=
+			"application/problem+json" ||
 		p.Type != problemBase+"not-found" ||
 		p.Instance != "/api/v1/events/99" || p.RequestID == "" {
 		t.Errorf("problem = %d %+v", rec.Code, p)

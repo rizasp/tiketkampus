@@ -19,8 +19,12 @@ import (
 
 type fakeModel struct{}
 
-func (fakeModel) Stream(_ context.Context, _ llm.Request,
+func (fakeModel) Stream(ctx context.Context, _ llm.Request,
 	onText func(string)) (llm.Answer, error) {
+	// Jawaban boleh lebih lama daripada batas request biasa.
+	if d, ok := ctx.Deadline(); ok && time.Until(d) <= patience {
+		return llm.Answer{}, context.DeadlineExceeded
+	}
 	// Baris baru dan tag HTML harus selamat sampai ke klien sebagai
 	// teks, tanpa memecah peristiwa SSE.
 	const text = "Baris satu\n\nevent: palsu <b>"

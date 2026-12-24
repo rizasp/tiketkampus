@@ -14,7 +14,6 @@ import (
 	"golang.org/x/time/rate"
 
 	"tiketkampus/internal/cache"
-	"tiketkampus/internal/event"
 	"tiketkampus/internal/observe"
 	"tiketkampus/internal/testenv"
 )
@@ -60,29 +59,6 @@ func TestObserved(t *testing.T) {
 	if p.RequestID != id || line.TraceID != id || line.Route != route ||
 		line.Status != 404 {
 		t.Errorf("%s: badan %q, log %+v", id, p.RequestID, line)
-	}
-}
-
-// TestPatience: ketika basis data tidak menjawab, request berakhir
-// sebagai kesalahan server pada waktunya, bukan ikut menunggu.
-type stuckRepo struct{ event.Repository }
-
-func (stuckRepo) Get(ctx context.Context, _ int) (event.Event, error) {
-	<-ctx.Done()
-	return event.Event{}, ctx.Err()
-}
-
-func TestPatience(t *testing.T) {
-	old := patience
-	patience = 50 * time.Millisecond
-	t.Cleanup(func() { patience = old })
-	h := newTestApp(t, func(a *App) {
-		a.Events = event.NewService(stuckRepo{}, time.Now)
-	})
-	start := time.Now()
-	rec := do(h, "GET", "/events/1", "", nil)
-	if d := time.Since(start); rec.Code != 500 || d > 5*time.Second {
-		t.Errorf("status %d, %v", rec.Code, d)
 	}
 }
 

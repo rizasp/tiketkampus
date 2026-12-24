@@ -81,7 +81,7 @@ func (a *App) apiAsk(w http.ResponseWriter, r *http.Request,
 		rc.Flush()
 	}
 	send("start", turn)
-	turn.Run(r.Context(), send)
+	turn.Run(withoutDeadline(r).Context(), send)
 }
 
 // apiRate: PUT /api/v1/assistant/messages/{id}/rating.

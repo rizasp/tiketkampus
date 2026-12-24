@@ -14,14 +14,6 @@ import (
 
 const streamRoute = "GET /api/v1/events/{id}/ticket-types/stream"
 
-// askRoute dan siaran stok mengatur batasnya sendiri, per kiriman.
-const askRoute = "POST /api/v1/assistant/messages"
-
-// patience adalah batas waktu mengerjakan satu request: jauh sebelum
-// WriteTimeout (15 detik), sebab sesudah itu jawabannya tidak pernah
-// sampai. Tanpa batas ini semua orang antre untuk basis data yang mati.
-var patience = 10 * time.Second
-
 // RequestIDFrom adalah trace ID request ini: satu nomor untuk halaman
 // kesalahan, log, dan trace.
 func RequestIDFrom(ctx context.Context) string {
@@ -50,12 +42,7 @@ func (a *App) observed(mux *http.ServeMux) Middleware {
 			if route != streamRoute { // siaran memang berjam-jam
 				observe.InFlight.Inc()
 			}
-			work, cancel := ctx, func() {}
-			if route != streamRoute && route != askRoute {
-				work, cancel = context.WithTimeout(ctx, patience)
-			}
-			next.ServeHTTP(rec, r.WithContext(work))
-			cancel()
+			next.ServeHTTP(rec, r.WithContext(ctx))
 
 			dur, code := time.Since(start), rec.code(r)
 			if route != streamRoute {

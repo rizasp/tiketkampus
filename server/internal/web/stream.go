@@ -32,6 +32,7 @@ func (a *App) apiTicketTypesStream(w http.ResponseWriter,
 		return
 	}
 	defer a.Stock.Leave(watcher)
+	r = withoutDeadline(r)
 
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream")

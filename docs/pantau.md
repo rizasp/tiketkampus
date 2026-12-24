@@ -44,7 +44,7 @@ Akibat: orang tidak dapat memesan.
 2. `docker compose logs app --since 15m | grep '"ERROR"'`
 3. Semua gagal sesudah tepat 10 detik (`context deadline exceeded`):
    basis datanya tidak menjawab. `docker compose ps db`. Batas itu
-   `patience` di `server/internal/web/observe.go`.
+   `patience` di `server/internal/web/middleware.go`.
 4. Koneksi basis data penuh atau antreannya panjang: periksa
    `docker compose ps db` dan `pg_stat_activity`.
 
