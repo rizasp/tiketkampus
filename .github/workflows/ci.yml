@@ -44,6 +44,7 @@ jobs:
             github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 \
             run ./...
       - run: go test -race ./...
+        env: { RYUK_RECONNECTION_TIMEOUT: 2m } # container test tidak dibuang di antara dua paket
       - name: aturan pintu, sekali lagi sebagai WebAssembly
         run: |
           env -i PATH="$PATH" HOME="$HOME" GOOS=js GOARCH=wasm \
