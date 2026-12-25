@@ -225,6 +225,9 @@ func (a *App) pageShowEvent(w http.ResponseWriter, r *http.Request) {
 	a.render(w, r, http.StatusOK, "detail.html", page)
 }
 
+// attendance: semua acara TiketKampus berlangsung di tempatnya.
+const attendance = "https://schema.org/OfflineEventAttendanceMode"
+
 // eventLD menyusun data terstruktur schema.org/Event. html/template
 // menulisnya sebagai JSON yang aman di dalam <script>.
 func eventLD(p detailPage) map[string]any {
@@ -239,8 +242,11 @@ func eventLD(p detailPage) map[string]any {
 			"availability": stock, "url": p.Canonical})
 	}
 	ld := map[string]any{"@context": "https://schema.org",
-		"@type": "Event", "name": p.Title, "startDate": iso(p.StartsAt),
-		"description": p.Description, "offers": offers,
+		"@type": "Event", "@id": p.Canonical, "url": p.Canonical,
+		"name": p.Title, "startDate": iso(p.StartsAt),
+		"eventStatus":         "https://schema.org/EventScheduled",
+		"eventAttendanceMode": attendance,
+		"description":         p.Description, "offers": offers,
 		"location": map[string]any{"@type": "Place", "name": p.Venue,
 			"address": p.Venue}}
 	if p.Image != "" {

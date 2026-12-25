@@ -145,6 +145,26 @@ groups:
           ringkas: "{{ $value }} pesan di {{ $labels.queue }}"
           langkah: docs/pantau.md#pesanmati
 
+      # Cadangan yang berhenti tidak dirasakan siapa pun, sampai hari ia
+      # diperlukan (Subbab 25.2). 26 jam = semalam, ditambah kelonggaran.
+      - alert: CadanganTua
+        expr: >
+          tiket_backup_age_seconds{kind="cadangan"} > 26 * 3600
+          or tiket_backup_age_seconds{kind="latihan"} > 35 * 86400
+        labels: { tingkat: besok }
+        annotations:
+          ringkas: >-
+            {{ $labels.kind }} terakhir berhasil
+            {{ $value | humanizeDuration }} lalu
+          langkah: docs/pantau.md#cadangantua
+      - alert: ArsipMacet
+        expr: tiket_wal_archive_failing == 1
+        for: 10m
+        labels: { tingkat: bangunkan }
+        annotations:
+          ringkas: Perubahan basis data tidak terkirim ke tempat cadangan
+          langkah: docs/pantau.md#arsipmacet
+
       - alert: TebakanKataSandi
         expr: >
           sum(increase(tiket_security_events_total

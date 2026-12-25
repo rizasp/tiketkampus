@@ -108,6 +108,8 @@ var Inventory = map[string]Table{
 		Purpose: "menerbitkan acara", Basis: contract,
 		Keep: "selama acara diterbitkan", Export: "events"},
 
+	"visits":           {Other: []string{"day", "page", "source", "views"}},
+	"backups":          {Other: []string{"finished_at", "kind"}},
 	"sent_emails":      {Other: []string{"message_id", "sent_at"}},
 	"goose_db_version": {Other: []string{"id", "version_id", "is_applied", "tstamp"}},
 	"ticket_types": {Other: []string{"id", "event_id", "name", "price",

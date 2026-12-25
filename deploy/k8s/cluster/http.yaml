@@ -1,0 +1,15 @@
+# Pintu di komputer sendiri: http://localhost:8080, tanpa sertifikat.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: { name: gerbang, namespace: gerbang }
+spec:
+  gatewayClassName: traefik
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 8000
+      allowedRoutes: # hanya namespace tiket yang boleh memasang rute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels: { kubernetes.io/metadata.name: tiket }

@@ -1,5 +1,7 @@
 # Gerbang cluster: Traefik sebagai pelaksana Gateway API. Dipasang sekali
 # oleh pengelola cluster, sesudah CRD Gateway API (docs/kubernetes.md).
+# Pintunya di berkas lain: http.yaml di komputer sendiri, https.yaml di
+# internet.
 apiVersion: v1
 kind: Namespace
 metadata: { name: gerbang }
@@ -8,21 +10,6 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: GatewayClass
 metadata: { name: traefik }
 spec: { controllerName: traefik.io/gateway-controller }
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: Gateway
-metadata: { name: gerbang, namespace: gerbang }
-spec:
-  gatewayClassName: traefik
-  listeners: # HTTPS ditambahkan di Bab 25
-    - name: http
-      protocol: HTTP
-      port: 8000
-      allowedRoutes: # hanya namespace tiket yang boleh memasang rute
-        namespaces:
-          from: Selector
-          selector:
-            matchLabels: { kubernetes.io/metadata.name: tiket }
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -35,6 +22,9 @@ data:
     entryPoints:
       web:
         address: ":8000"
+        http: { middlewares: [kompresi@file] }
+      websecure:
+        address: ":8443"
         http: { middlewares: [kompresi@file] }
       ping: { address: ":8082" }
     ping: { entryPoint: ping }
@@ -60,7 +50,9 @@ spec:
         - name: traefik
           image: traefik:v3.8
           args: [--configFile=/etc/traefik/traefik.yaml]
-          ports: [{ name: web, containerPort: 8000 }]
+          ports:
+            - { name: web, containerPort: 8000 }
+            - { name: websecure, containerPort: 8443 }
           readinessProbe:
             httpGet: { path: /ping, port: 8082 }
             periodSeconds: 2
@@ -80,7 +72,9 @@ spec:
   # percobaan login mengunci semua orang sekaligus (Subbab 23.10).
   externalTrafficPolicy: Local
   selector: { app: traefik }
-  ports: [{ name: web, port: 80, targetPort: web, nodePort: 30080 }]
+  ports:
+    - { name: web, port: 80, targetPort: web, nodePort: 30080 }
+    - { name: websecure, port: 443, targetPort: websecure, nodePort: 30443 }
 ---
 apiVersion: v1
 kind: ServiceAccount

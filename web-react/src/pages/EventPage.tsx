@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState, type SubmitEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, type TicketType } from "../api/client.ts";
 import { eventInfoQuery, eventQuery } from "../api/queries.ts";
@@ -12,6 +12,7 @@ import { QuantitySelect } from "../components/QuantitySelect.tsx";
 import { Failure, Loading } from "../components/Status.tsx";
 import { When } from "../components/When.tsx";
 import { useI18n } from "../i18n/index.ts";
+import { countVisit } from "../visits.ts";
 
 export function EventPage() {
   const id = Number(useParams().id);
@@ -23,6 +24,7 @@ function EventDetail({ id }: { id: number }) {
   const { t } = useI18n();
   const { data: event, error, refetch } = useQuery(eventQuery(id));
   const tickets = useStock(id); // berubah sendiri saat kuota berubah
+  useEffect(() => countVisit(`/app/events/${id}`), [id]);
 
   if (error instanceof ApiError && error.kind === "not-found") {
     return <NotFound />;

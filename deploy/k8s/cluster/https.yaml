@@ -1,0 +1,50 @@
+# Pintu di internet. Ganti kedua alamat .example, lalu pasang sesudah
+# cert-manager dan sesudah DNS menunjuk ke gerbang (docs/kubernetes.md).
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata: { name: letsencrypt }
+spec:
+  acme:
+    # Coba dulu dengan acme-staging-v02: batasnya jauh lebih longgar.
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef: { name: letsencrypt-akun }
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - { name: gerbang, namespace: gerbang, sectionName: http }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: gerbang
+  namespace: gerbang
+  annotations: # cert-manager membuat Secret yang disebut di bawah
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  gatewayClassName: traefik
+  listeners:
+    - name: http # tantangan ACME dan pengalihan; tidak pernah aplikasi
+      protocol: HTTP
+      port: 8000
+      allowedRoutes: { namespaces: { from: Same } }
+    - name: https
+      protocol: HTTPS
+      port: 8443
+      hostname: staging.tiket.kampus.example
+      tls: { certificateRefs: [{ name: tiket-tls }] }
+      allowedRoutes: # hanya namespace tiket yang boleh memasang rute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels: { kubernetes.io/metadata.name: tiket }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: ke-https, namespace: gerbang }
+spec:
+  parentRefs: [{ name: gerbang, sectionName: http }]
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect: { scheme: https, statusCode: 301 }

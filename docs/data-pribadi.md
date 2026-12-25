@@ -39,7 +39,7 @@ skema basis data dan dengan berkas ini.
 | Redis | nomor akun dan alamat IP di kunci batas laju | kepentingan sah | paling lama satu jam |
 | Browser pengguna | keranjang, salinan e-tiket | kontrak | sampai keluar |
 | Antrean RabbitMQ | alamat push | persetujuan | sampai diantar; antrean `.mati` dikosongkan tiap bulan |
-| Cadangan basis data | semua di atas | kepentingan sah | 35 hari (Bab 25) |
+| Cadangan basis data | semua di atas | kepentingan sah | 35 hari, terenkripsi ([cadangan.md](cadangan.md)) |
 
 Trace tidak memuat data pribadi: spannya hanya menyebut pola rute
 (`/events/{id}`) dan teks SQL tanpa parameternya.
@@ -49,6 +49,7 @@ Trace tidak memuat data pribadi: spannya hanya menyebut pola rute
 | Penerima | Yang diterima | Peran | Di luar Indonesia |
 | --- | --- | --- | --- |
 | Gerbang pembayaran | nomor pesanan, jumlah | pengendali sendiri | tidak |
+| Penyimpan cadangan | berkas terenkripsi | prosesor | tergantung penyedia |
 | Server surat | nama, email, e-tiket | prosesor | tergantung penyedia |
 | Layanan push browser | alamat push, isi terenkripsi | pengendali sendiri | ya |
 | Penyedia model bahasa | pertanyaan yang sudah disamarkan | prosesor | tergantung penyedia |

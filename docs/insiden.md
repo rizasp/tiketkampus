@@ -69,8 +69,10 @@ dan 3, orang yang sudah menghapus akunnya hidup kembali.
 
 1. Sebelum memulihkan, simpan daftarnya:
    `psql -Atc "SELECT user_id FROM erasures" > hapus.txt`
-2. Pulihkan basis data (Bab 25).
+2. Pulihkan basis data ([cadangan.md](cadangan.md)).
 3. Sebelum membuka situs: `tiketkampus hapuslagi < hapus.txt`
+
+`deploy/pulih.sh sungguhan` mengerjakan ketiganya.
 
 ## Sesudahnya
 

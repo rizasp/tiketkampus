@@ -113,6 +113,30 @@ gagal.
    berisi nomor trace-nya; cari di log worker.
 2. Perbaiki sebabnya, lalu pindahkan kembali ke antrean asalnya.
 
+### CadanganTua
+
+Akibat: belum ada, sampai server ini rusak. Label `kind` mengatakan yang
+mana: `cadangan` atau `latihan` pemulihan.
+
+1. `/srv/tiketkampus/cadangan.sh`, dan baca kesalahannya. Tempat cadangan
+   penuh, kuncinya diganti, atau cron tidak lagi berjalan?
+2. Untuk `latihan`: `/srv/tiketkampus/pulih.sh latihan`
+   ([cadangan.md](cadangan.md)).
+
+Angkanya baru muncul sesudah `cadangan.sh siapkan`. Periksa sekali di
+Prometheus bahwa ia ada: alert atas angka yang tidak ada selalu diam.
+
+### ArsipMacet
+
+Akibat: setiap menit yang lewat adalah menit yang hilang bila server ini
+mati sekarang. WAL juga menumpuk di disk.
+
+1. `docker compose logs db | grep -i archive`: ditolak (kunci) atau tidak
+   terjangkau (jaringan)?
+2. Sesudah lebih dari 4 GB, pgBackRest membuang WAL supaya disk tidak
+   penuh. Cadangan yang lama lalu terputus: jalankan `cadangan.sh` begitu
+   tempatnya pulih.
+
 ### TebakanKataSandi
 
 Akibat: ada yang mencoba kata sandi. Batas login sudah menahannya.
@@ -124,8 +148,9 @@ Akibat: ada yang mencoba kata sandi. Batas login sudah menahannya.
 ## Yang tidak terlihat
 
 - Pemantaunya berada di server yang sama. Bila servernya mati, tidak ada
-  yang mengirim peringatan. Pasang pemeriksa dari luar yang membuka
-  `/healthz` tiap menit.
+  yang mengirim peringatan. `.github/workflows/jaga.yml` memeriksa dari
+  luar tiap setengah jam. Selama penjualan, pakai juga layanan pemeriksa
+  yang membuka `/healthz` tiap menit.
 - Halaman publik yang dijawab CDN tidak sampai ke server, jadi tidak
   tercatat di sini.
 - Penjualan besar selesai dalam satu menit, lebih cepat daripada

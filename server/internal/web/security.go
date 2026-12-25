@@ -53,6 +53,9 @@ func (a *App) secureHeaders(next http.Handler) http.Handler {
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Permissions-Policy",
 			"camera=(), geolocation=(), microphone=()")
+		if !a.Index || !searchable(r) {
+			h.Set("X-Robots-Tag", "noindex")
+		}
 		if a.SecureCookie { // hanya bermakna lewat HTTPS
 			h.Set("Strict-Transport-Security", "max-age=31536000")
 		}

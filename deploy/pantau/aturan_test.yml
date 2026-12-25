@@ -119,3 +119,35 @@ tests:
               ringkas: >-
                 Ada pembayaran yang belum diputuskan sejak 10 menit lalu
               langkah: docs/pantau.md#uangmenggantung
+
+  - name: cadangan yang berhenti dilaporkan keesokan harinya
+    interval: 10m
+    input_series:
+      - series: 'tiket_backup_age_seconds{kind="cadangan"}'
+        values: 0+600x200
+      - series: 'tiket_backup_age_seconds{kind="latihan"}'
+        values: 0+600x200
+    alert_rule_test:
+      - { alertname: CadanganTua, eval_time: 25h, exp_alerts: [] }
+      - alertname: CadanganTua
+        eval_time: 27h
+        exp_alerts:
+          - exp_labels: { tingkat: besok, kind: cadangan }
+            exp_annotations:
+              ringkas: cadangan terakhir berhasil 1d 3h 0m 0s lalu
+              langkah: docs/pantau.md#cadangantua
+
+  - name: satu WAL yang gagal terkirim belum membangunkan siapa pun
+    interval: 1m
+    input_series:
+      - { series: tiket_wal_archive_failing, values: 0x5 1x5 0x5 1x20 }
+    alert_rule_test:
+      - { alertname: ArsipMacet, eval_time: 15m, exp_alerts: [] }
+      - alertname: ArsipMacet
+        eval_time: 30m
+        exp_alerts:
+          - exp_labels: { tingkat: bangunkan }
+            exp_annotations:
+              ringkas: >-
+                Perubahan basis data tidak terkirim ke tempat cadangan
+              langkah: docs/pantau.md#arsipmacet

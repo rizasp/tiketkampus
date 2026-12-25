@@ -1,4 +1,4 @@
-// TiketKampus — langkah 19 (Bab 24): pembayaran dan notifikasi terpisah.
+// TiketKampus — langkah 20 (Bab 25): siap untuk umum.
 //
 //	tiketkampus           menjalankan migrasi lalu server
 //	tiketkampus worker    mengerjakan antrean: pembayaran, war tiket, dll.
@@ -10,6 +10,7 @@
 //	tiketkampus indeks    menghitung ulang indeks pencarian asisten
 //	tiketkampus evaluasi  menguji asisten dengan soal di internal/assistant
 //	tiketkampus kabar     mengirim kabar acara kepada yang menyetujuinya
+//	tiketkampus laporan   kunjungan dan penjualan tujuh hari terakhir
 //	tiketkampus hapuslagi mengulang penghapusan sesudah pemulihan cadangan
 //	tiketkampus inventaris
 //	                      mencetak rekam kegiatan pemrosesan
@@ -42,6 +43,7 @@ import (
 	"tiketkampus/internal/debug"
 	"tiketkampus/internal/event"
 	"tiketkampus/internal/graph"
+	"tiketkampus/internal/jobs"
 	"tiketkampus/internal/observe"
 	"tiketkampus/internal/order"
 	"tiketkampus/internal/partner"
@@ -50,6 +52,7 @@ import (
 	"tiketkampus/internal/service"
 	"tiketkampus/internal/stock"
 	"tiketkampus/internal/storage"
+	"tiketkampus/internal/visits"
 	"tiketkampus/internal/web"
 )
 
@@ -69,7 +72,7 @@ func run() error {
 	}
 	switch cmd {
 	case "serve", "worker", "mati", "migrate", "seed", "indeks", "evaluasi",
-		"kabar", "hapuslagi":
+		"kabar", "laporan", "hapuslagi":
 	case "inventaris":
 		privacy.WriteInventory(os.Stdout)
 		return nil
@@ -139,6 +142,9 @@ func run() error {
 			context.Background(), time.Now())
 		log.Info("kabar acara dititipkan", "jumlah", n)
 		return err
+	case "laporan":
+		return visits.Report(context.Background(), pool, os.Stdout,
+			time.Now().AddDate(0, 0, -7))
 	case "hapuslagi":
 		n, err := (&privacy.Service{DB: pool}).EraseAgain(
 			context.Background(), os.Stdin)
@@ -157,6 +163,9 @@ func run() error {
 	if cfg.MetricsAddr != "" && (cmd == "serve" || cmd == "worker") {
 		observe.Build(web.Commit)
 		observe.Pool(pool)
+		if cmd == "worker" {
+			observe.Backups(ctx, pool)
+		}
 		if err := observe.Serve(ctx, cfg.MetricsAddr, log); err != nil {
 			stop()
 			return err
@@ -223,6 +232,8 @@ func run() error {
 			Burst: max(1, int(25*cfg.RateLimit))},
 		CORSOrigins:  cfg.CORSOrigins,
 		BaseURL:      cfg.BaseURL,
+		Index:        cfg.Index,
+		Visits:       &visits.Counter{DB: pool},
 		Log:          log,
 		WebDir:       cfg.WebDir,
 		SecureCookie: cfg.Env == "production",
@@ -265,6 +276,10 @@ func run() error {
 			return err
 		}
 	}
+	background.Go(func() {
+		jobs.Every(ctx, 10*time.Second, log, "kunjungan disimpan",
+			app.Visits.Save)
+	})
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           app.Handler(),

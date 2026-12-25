@@ -29,7 +29,6 @@ dapat dipakai kode versi sebelumnya (job `skema`).
    `pasang.sh` ke `/srv/tiketkampus`. Isi `.env` dari `env.contoh` dan
    `app.env` dari `app.env.contoh`, lalu `chmod 600` keduanya.
    Pasang `deploy/journald.conf` supaya log dihapus sesudah 30 hari.
-   Jalankan juga `chmod +x pasang.sh`, sebab SSH memanggilnya langsung.
 3. Tulis nama image di `repositori`, mis. `ghcr.io/hmif/tiketkampus`.
 4. Buat kunci SSH khusus: `ssh-keygen -t ed25519 -f kunci -N ''`. Pasang
    kunci publiknya di `~deploy/.ssh/authorized_keys` dengan awalan
@@ -97,7 +96,20 @@ produksi dengan query yang tidak menampilkan nama.
 
 Lihat [kubernetes.md](kubernetes.md).
 
-## Yang belum ada
+## Membuka situs untuk umum
 
-Cadangan basis data (Bab 25) dan pemeriksa yang
-berdiri di luar server ini.
+Kerjakan [luncur.md](luncur.md). Cadangan: [cadangan.md](cadangan.md).
+Basis data sewaan: [terkelola.md](terkelola.md). Isi `TIKET_INDEX=1` di
+`app.env` produksi saja; tanpanya mesin pencari diminta tidak
+menampilkan apa pun.
+
+## Domain dan sertifikat
+
+1. Arahkan record A (dan AAAA bila server punya IPv6) ke server. Tunggu
+   sampai `dig +short` dari luar menjawab alamat itu.
+2. Baru jalankan Caddy. Ia meminta sertifikat begitu mulai. Bila DNS-nya
+   salah, percobaan yang gagal dibatasi lima kali per jam.
+3. Buka port 80 dan 443, juga di firewall penyedia. Port 80 tetap
+   diperlukan untuk memperbarui sertifikat.
+4. Volume `caddy` menyimpan sertifikat. `docker compose down -v`
+   membuangnya, dan meminta lagi dibatasi lima kali per minggu.

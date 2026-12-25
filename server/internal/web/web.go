@@ -14,6 +14,7 @@ import (
 	"tiketkampus/internal/event"
 	"tiketkampus/internal/order"
 	"tiketkampus/internal/stock"
+	"tiketkampus/internal/visits"
 )
 
 //go:embed templates/*.html static openapi.yaml docs.html
@@ -30,12 +31,14 @@ type App struct {
 	Push        PushService        // nil = pengingat dimatikan
 	Assistant   *assistant.Service // nil = asisten dimatikan
 	Privacy     PrivacyStore
-	Payment     PaymentPage  // nil = pembayaran dimatikan
-	Limiter     *RateLimiter // nil = tanpa batas laju
-	Guests      *RateLimiter // per alamat IP, untuk tamu; nil = tanpa
-	CORSOrigins []string     // origin lain yang boleh memanggil API
-	BaseURL     string       // alamat publik untuk canonical
-	FilesOrigin string       // origin poster untuk CSP, atau ""
+	Payment     PaymentPage     // nil = pembayaran dimatikan
+	Limiter     *RateLimiter    // nil = tanpa batas laju
+	Guests      *RateLimiter    // per alamat IP, untuk tamu; nil = tanpa
+	CORSOrigins []string        // origin lain yang boleh memanggil API
+	BaseURL     string          // alamat publik untuk canonical
+	Index       bool            // boleh muncul di mesin pencari
+	Visits      *visits.Counter // nil = kunjungan tidak dihitung
+	FilesOrigin string          // origin poster untuk CSP, atau ""
 	// SecurityContact ditulis di security.txt, mis. mailto:...
 	SecurityContact string
 	PrivacyContact  string // email di /privasi
@@ -155,6 +158,9 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("GET /version", serveVersion)
 	mux.HandleFunc("POST /csp-reports", a.perIP(a.cspReport))
 	mux.HandleFunc("GET /.well-known/security.txt", a.securityTxt)
+	mux.HandleFunc("GET /robots.txt", a.robotsTxt)
+	mux.HandleFunc("GET /sitemap.xml", a.sitemap)
+	mux.HandleFunc("POST /kunjungan", a.visit)
 	if a.WebDir != "" {
 		mux.Handle("GET /app/", http.StripPrefix("/app",
 			spa(os.DirFS(a.WebDir))))

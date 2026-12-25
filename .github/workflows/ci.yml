@@ -106,12 +106,12 @@ jobs:
           for env in lokal staging; do
             kubectl kustomize "deploy/k8s/$env" > "/tmp/$env.yaml"
           done
-          # Skema Gateway API tidak ikut Kubernetes, jadi dilewati.
+          # Skema Gateway API dan cert-manager tidak ikut Kubernetes.
           go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0 \
             -strict -summary -kubernetes-version 1.37.0 \
-            -skip GatewayClass,Gateway,HTTPRoute \
-            /tmp/lokal.yaml /tmp/staging.yaml deploy/k8s/cluster/kampus.yaml \
-            deploy/k8s/cluster/gerbang.yaml
+            -skip GatewayClass,Gateway,HTTPRoute,ClusterIssuer \
+            /tmp/lokal.yaml /tmp/staging.yaml \
+            deploy/k8s/cluster/[gh]*.yaml deploy/k8s/cluster/kampus.yaml
 
   skema: # selama deploy, dan sesudah rollback, kode lama memakai skema baru
     runs-on: ubuntu-24.04

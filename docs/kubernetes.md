@@ -18,7 +18,8 @@ penjualan, atau bila kampus sudah mempunyai cluster untuk ditumpangi.
       --config deploy/k8s/cluster/kind.yaml
     kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.1/standard-install.yaml
     kubectl apply -f deploy/k8s/cluster/kampus.yaml \
-      -f deploy/k8s/cluster/gerbang.yaml
+      -f deploy/k8s/cluster/gerbang.yaml \
+      -f deploy/k8s/cluster/http.yaml
 
     docker build -t tiketkampus:lokal .
     kind load docker-image tiketkampus:lokal --name kampus
@@ -31,6 +32,22 @@ deploy/mailpit 8025`. Selesai: `kind delete cluster --name kampus`.
 
 Penambahan Pod otomatis memerlukan metrics-server. Di kind, tambahkan
 `--kubelet-insecure-tls` pada argumennya; jangan di cluster sungguhan.
+
+## HTTPS di cluster sungguhan
+
+1. Di `gerbang.yaml`, ganti `NodePort` dengan `LoadBalancer`. Arahkan DNS
+   ke alamat yang diberikan penyedia.
+2. Pasang cert-manager **sesudah** CRD Gateway API:
+
+       helm install cert-manager \
+         oci://quay.io/jetstack/charts/cert-manager --version v1.22.0 \
+         -n cert-manager --create-namespace \
+         --set crds.enabled=true --set config.gatewayAPI.enabled=true
+
+3. Ganti kedua alamat `.example` di `https.yaml`, lalu pasang berkas itu
+   sebagai ganti `http.yaml`.
+4. `kubectl -n gerbang get certificate` harus `True` dalam satu menit.
+   Bila tidak: `kubectl -n gerbang describe challenge`.
 
 ## Rahasia di staging
 
@@ -92,7 +109,8 @@ sisa yang tipis. Bila `maxReplicas` dinaikkan, hitung lagi.
 
 ## Yang belum ada
 
-- HTTPS di gerbang (Bab 25).
+- Cadangan bila basis datanya ditaruh di dalam cluster. Kita tidak
+  menaruhnya di sana ([cadangan.md](cadangan.md)).
 - Pemantauan Bab 22 di dalam cluster.
 - Hitungan login gagal masih di memori setiap Pod: batasnya 5 kali untuk
   setiap Pod, bukan 5 kali seluruhnya.

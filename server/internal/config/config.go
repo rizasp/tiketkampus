@@ -31,6 +31,7 @@ type Config struct {
 	Assistant       Assistant      // URL kosong = asisten dimatikan
 	CORSOrigins     []string       // mis. http://localhost:5173
 	BaseURL         string         // alamat publik, tanpa / di akhir
+	Index           bool           // boleh muncul di mesin pencari
 	RateLimit       float64        // perubahan data per detik, per orang
 	SecurityContact string         // mis. mailto:keamanan@kampus.example
 	PrivacyContact  string         // alamat email untuk hak subjek data
@@ -146,6 +147,7 @@ func Load(getenv func(string) string) (Config, error) {
 	c.PrivacyContact = cmp.Or(getenv("TIKET_PRIVACY_CONTACT"),
 		"privasi@kampus.example")
 	c.BehindProxy = getenv("TIKET_BEHIND_PROXY") == "1"
+	c.Index = getenv("TIKET_INDEX") == "1"
 	c.DebugAddr = getenv("TIKET_DEBUG_ADDR")
 	c.RedisURL = getenv("TIKET_REDIS_URL")
 	c.MetricsAddr = getenv("TIKET_METRICS_ADDR")

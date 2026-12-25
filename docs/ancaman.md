@@ -55,4 +55,5 @@ kepercayaan baru: layanan luar baru, peran baru, atau jenis masukan baru.
   masuk sampai satu jam.
 - Belum ada autentikasi dua faktor untuk panitia dan admin.
 - Belum ada tombol "keluar dari semua perangkat".
-- Cadangan basis data menunggu Bab 25.
+- Yang menguasai server juga menguasai kunci tempat cadangan, dan dapat
+  menghapusnya. Nyalakan *object lock* bila penyedianya punya.

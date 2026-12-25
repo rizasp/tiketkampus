@@ -1,0 +1,39 @@
+# Basis data dan broker disewa, sisanya tetap di sini (docs/terkelola.md).
+#   COMPOSE_FILE=compose.yaml:versi.yaml:terkelola.yaml
+# DB_HOST harus alamat langsung, bukan pooler mode transaksi: siaran stok
+# memakai LISTEN (Subbab 25.2).
+services:
+  db: !reset null
+  rabbitmq: !reset null
+  app: &app
+    depends_on: !reset null
+    environment: &env
+      TIKET_DATABASE_URL: "postgres://tiket_app:${APP_DB_PASSWORD}@\
+        ${DB_HOST:?isi di .env}/tiketkampus?${DB_TLS:-sslmode=verify-full}"
+      TIKET_AMQP_URL: &amqp ${AMQP_URL:?isi di .env, amqps://...}
+  worker: *app
+  pembayaran:
+    depends_on: !reset null
+    environment:
+      BAYAR_DATABASE_URL: "postgres://bayar:${BAYAR_DB_PASSWORD}@\
+        ${DB_HOST}/bayar?${DB_TLS:-sslmode=verify-full}"
+      BAYAR_AMQP_URL: *amqp
+  notifikasi:
+    depends_on: !reset null
+    environment:
+      NOTIF_DATABASE_URL: "postgres://notif:${NOTIF_DB_PASSWORD}@\
+        ${DB_HOST}/notif?${DB_TLS:-sslmode=verify-full}"
+      NOTIF_AMQP_URL: *amqp
+  migrate:
+    depends_on: !reset null
+    environment:
+      TIKET_DATABASE_URL: "postgres://${DB_USER:-tiket}:${DB_PASSWORD}@\
+        ${DB_HOST}/tiketkampus?${DB_TLS:-sslmode=verify-full}"
+  siapkan:
+    depends_on: !reset null
+    environment:
+      PGHOST: ${DB_HOST}
+      PGUSER: ${DB_USER:-tiket}
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: system
+    command: psql -q -d tiketkampus -f /layanan.sql

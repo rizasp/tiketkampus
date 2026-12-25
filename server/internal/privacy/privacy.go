@@ -16,7 +16,7 @@ import (
 
 // Notice adalah versi pemberitahuan privasi di /privasi. Naikkan setiap
 // kali isinya berubah: persetujuan dicatat bersama versi yang dibaca.
-const Notice = "2026-12-24"
+const Notice = "2026-12-25"
 
 var (
 	ErrNotice     = errors.New("pemberitahuan privasi sudah berganti")

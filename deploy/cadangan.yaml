@@ -1,0 +1,31 @@
+# Cadangan basis data (docs/cadangan.md). Tambahkan :cadangan.yaml pada
+# COMPOSE_FILE di .env, lalu isi CADANGAN_*.
+services:
+  db:
+    build: db
+    image: tiketkampus-db
+    # Potongan WAL dikirim begitu penuh, atau paling lama satu menit
+    # sesudah ada perubahan: sebanyak itulah yang dapat hilang.
+    command: >-
+      postgres -c archive_mode=on -c archive_timeout=60
+      -c archive_command='pgbackrest --stanza=utama archive-push %p'
+    environment: &gudang
+      PGBACKREST_REPO1_S3_ENDPOINT: ${CADANGAN_ENDPOINT:?isi di .env}
+      PGBACKREST_REPO1_S3_REGION: ${CADANGAN_REGION:?isi di .env}
+      PGBACKREST_REPO1_S3_BUCKET: ${CADANGAN_BUCKET:?isi di .env}
+      PGBACKREST_REPO1_S3_KEY: ${CADANGAN_KEY:?isi di .env}
+      PGBACKREST_REPO1_S3_KEY_SECRET: ${CADANGAN_KEY_SECRET:?isi di .env}
+      PGBACKREST_REPO1_CIPHER_PASS: ${CADANGAN_SANDI:?isi di .env}
+  pulihkan: # menulis ulang isi pgdata; hanya lewat "pulih.sh sungguhan"
+    image: tiketkampus-db
+    user: postgres
+    entrypoint: ["pgbackrest", "--stanza=utama", "--delta", "restore"]
+    environment: *gudang
+    volumes: ["pgdata:/var/lib/postgresql"]
+    profiles: [alat]
+  latihan: # tidak menyentuh pgdata
+    image: tiketkampus-db
+    user: postgres
+    entrypoint: ["sh", "/latihan.sh"]
+    environment: *gudang
+    profiles: [alat]
