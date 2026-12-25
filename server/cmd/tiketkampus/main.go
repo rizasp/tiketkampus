@@ -1,4 +1,4 @@
-// TiketKampus — langkah 17 (Bab 22): cache dan pemantauan.
+// TiketKampus — langkah 18 (Bab 23): container dan Kubernetes.
 //
 //	tiketkampus           menjalankan migrasi lalu server
 //	tiketkampus worker    mengerjakan antrean: e-tiket, war tiket, dll.

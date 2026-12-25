@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  replicas: 2 # satu mati, yang lain meneruskan
+  selector: { matchLabels: { app: worker } }
+  template:
+    metadata: { labels: { app: worker } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: worker
+          image: tiketkampus
+          args: [worker]
+          ports: [{ name: metrik, containerPort: 9090 }]
+          envFrom:
+            - configMapRef: { name: setelan }
+            - secretRef: { name: tiket-app }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          # Tanpa probe: tidak ada yang mengirim request ke sini, dan
+          # worker yang macet diketahui dari umur antrean (Bab 22).
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      terminationGracePeriodSeconds: 45 # satu pekerjaan paling lama 30 d

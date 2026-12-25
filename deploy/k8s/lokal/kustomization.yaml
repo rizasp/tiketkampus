@@ -1,0 +1,23 @@
+# Seluruh aplikasi di cluster kind, termasuk basis datanya.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tiket
+resources: [../dasar, layanan.yaml]
+images:
+  - { name: tiketkampus, newName: tiketkampus, newTag: lokal }
+configMapGenerator:
+  - name: setelan
+    behavior: merge
+    literals:
+      - TIKET_BASE_URL=http://localhost:8080
+      - TIKET_SMTP_ADDR=mailpit:1025
+generatorOptions: { labels: { tahap: layanan } } # ada sebelum migrasi
+secretGenerator: # hanya untuk komputer sendiri, seperti server/compose.yaml
+  - name: tiket-app
+    literals:
+      - TIKET_DATABASE_URL=postgres://tiket_app:lokal@db/tiketkampus?pool_max_conns=8
+      - TIKET_AMQP_URL=amqp://tiket:lokal@rabbitmq/
+  - name: tiket-migrasi
+    literals:
+      - TIKET_DATABASE_URL=postgres://tiket:lokal@db/tiketkampus
+      - TIKET_APP_DB_PASSWORD=lokal

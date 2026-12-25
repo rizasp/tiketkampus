@@ -1,0 +1,152 @@
+# Pendamping untuk cluster di komputer sendiri. Di staging dan produksi,
+# basis data dan broker berada di luar cluster (Subbab 23.10).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: db, labels: { tahap: layanan } }
+spec:
+  selector: { matchLabels: { app: db } }
+  serviceName: db
+  template:
+    metadata: { labels: { app: db } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        { runAsNonRoot: true, runAsUser: 999, fsGroup: 999,
+          seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: db
+          image: pgvector/pgvector:pg18
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_USER, value: tiket }
+            - { name: POSTGRES_PASSWORD, value: lokal }
+            - { name: POSTGRES_DB, value: tiketkampus }
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql }]
+          readinessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, tiket] }
+            periodSeconds: 2
+          resources: { limits: { memory: 512Mi } }
+          securityContext:
+            { allowPrivilegeEscalation: false,
+              capabilities: { drop: [ALL] } }
+  volumeClaimTemplates: # disk yang tetap ada walau Pod-nya diganti
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 2Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: db, labels: { tahap: layanan } }
+spec:
+  selector: { app: db }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: rabbitmq, labels: { tahap: layanan } }
+spec:
+  selector: { matchLabels: { app: rabbitmq } }
+  template:
+    metadata: { labels: { app: rabbitmq } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        { runAsNonRoot: true, runAsUser: 999, fsGroup: 999,
+          seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:4.4-management
+          ports: [{ containerPort: 5672 }]
+          env:
+            - { name: RABBITMQ_DEFAULT_USER, value: tiket }
+            - { name: RABBITMQ_DEFAULT_PASS, value: lokal }
+          readinessProbe:
+            tcpSocket: { port: 5672 }
+            periodSeconds: 5
+          resources: { limits: { memory: 768Mi } }
+          securityContext:
+            { allowPrivilegeEscalation: false,
+              capabilities: { drop: [ALL] } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: rabbitmq, labels: { tahap: layanan } }
+spec:
+  selector: { app: rabbitmq }
+  ports: [{ port: 5672 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: redis, labels: { tahap: layanan } }
+spec:
+  selector: { matchLabels: { app: redis } }
+  template:
+    metadata: { labels: { app: redis } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        { runAsNonRoot: true, runAsUser: 999, fsGroup: 999,
+          seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: redis
+          image: redis:8-alpine
+          ports: [{ containerPort: 6379 }]
+          args: [redis-server, --save, "", --appendonly, "no",
+            --maxmemory, 64mb, --maxmemory-policy, allkeys-lru]
+          readinessProbe:
+            tcpSocket: { port: 6379 }
+            periodSeconds: 5
+          resources: { limits: { memory: 256Mi } }
+          securityContext:
+            { allowPrivilegeEscalation: false,
+              capabilities: { drop: [ALL] } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: redis, labels: { tahap: layanan } }
+spec:
+  selector: { app: redis }
+  ports: [{ port: 6379 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: mailpit, labels: { tahap: layanan } }
+spec:
+  selector: { matchLabels: { app: mailpit } }
+  template:
+    metadata: { labels: { app: mailpit } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        { runAsNonRoot: true, runAsUser: 1000, fsGroup: 1000,
+          seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: mailpit
+          image: axllent/mailpit:v1.35
+          ports: [{ containerPort: 1025 }]
+          resources: { limits: { memory: 256Mi } }
+          securityContext:
+            { allowPrivilegeEscalation: false,
+              capabilities: { drop: [ALL] } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: mailpit, labels: { tahap: layanan } }
+spec:
+  selector: { app: mailpit }
+  ports: [{ port: 1025 }]
+---
+# Hanya app, worker, dan migrasi yang boleh masuk ke pendampingnya.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: aplikasi-ke-pendamping, labels: { tahap: layanan } }
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [db, rabbitmq, redis, mailpit] }
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [app, worker, migrasi] }

@@ -1,5 +1,30 @@
-# Layanan untuk pengembangan: docker compose up -d
+# Layanan untuk pengembangan. Aplikasinya sendiri dijalankan di luar:
+#   docker compose up -d
+# Tanpa memasang Go dan Node, seluruhnya di dalam container:
+#   docker compose --profile penuh up --watch
 services:
+  app: &app
+    build: ..
+    profiles: [penuh]
+    environment:
+      TIKET_DATABASE_URL: postgres://tiket:tiket@db/tiketkampus
+      TIKET_REDIS_URL: redis://redis:6379/0
+      TIKET_AMQP_URL: amqp://guest:guest@rabbitmq/
+      TIKET_SMTP_ADDR: mailpit:1025
+      TIKET_MAIL_FROM: tiket@kampus.example
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    develop:
+      watch: # berkas berubah: image dibangun ulang, container diganti
+        - { action: rebuild, path: ../server, ignore: [compose.yaml] }
+        - { action: rebuild, path: ../web-react/src }
+  worker:
+    <<: *app
+    command: worker
+    ports: []
   db:
     # postgres:18 ditambah ekstensi pgvector (Bab 16)
     image: pgvector/pgvector:pg18
@@ -11,6 +36,10 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql
+    healthcheck: # "menyala" belum berarti "siap menerima koneksi"
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tiket"]
+      interval: 2s
+      retries: 30
   # Object storage kompatibel S3 (Bab 9). Bucket dibuat saat start.
   s3:
     image: chrislusf/seaweedfs:4.58
@@ -31,6 +60,11 @@ services:
       - "127.0.0.1:15672:15672"
     volumes:
       - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
   # Cache dan hitungan batas laju (Bab 22)
   redis:
     image: redis:8-alpine

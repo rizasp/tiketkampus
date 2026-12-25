@@ -97,6 +97,38 @@ jobs:
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
         run: sh deploy/kirim.sh
 
+  cluster: # hanya bila variabel CLUSTER di repositori berisi "ya"
+    needs: image
+    if: ${{ !failure() && !cancelled() && vars.CLUSTER == 'ya' }}
+    environment: { name: cluster, url: "${{ vars.SITE_URL }}" }
+    concurrency: { group: cluster, cancel-in-progress: false }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: *baca
+    env:
+      DIGEST: ${{ inputs.digest || needs.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: image ini buatan workflow kita
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify "oci://$IMAGE@$DIGEST" \
+            --repo "$GITHUB_REPOSITORY"
+      - name: pasang dengan identitas "pipeline" (deploy/k8s/cluster)
+        env:
+          KUBECONFIG_ISI: ${{ secrets.KUBECONFIG }}
+        run: |
+          export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          (umask 077; printf '%s' "$KUBECONFIG_ISI" > "$KUBECONFIG")
+          sh deploy/k8s/pasang.sh staging
+
   produksi:
     needs: [image, staging]
     if: ${{ !failure() && !cancelled() }}

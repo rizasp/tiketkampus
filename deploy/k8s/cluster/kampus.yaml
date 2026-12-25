@@ -1,0 +1,34 @@
+# Dipasang sekali oleh pengelola cluster: kubectl apply -f kampus.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tiket
+  labels: # Pod yang meminta hak berlebih ditolak
+    pod-security.kubernetes.io/enforce: restricted
+---
+# Identitas pipeline. Ia hanya dapat mengubah isi namespace tiket.
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: pipeline, namespace: tiket }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: pasang, namespace: tiket }
+rules: # secrets sengaja tidak ada di sini
+  - apiGroups: ["", apps, batch, autoscaling, policy,
+      networking.k8s.io, gateway.networking.k8s.io]
+    resources: [configmaps, services, deployments, jobs,
+      horizontalpodautoscalers, poddisruptionbudgets, networkpolicies,
+      httproutes]
+    verbs: [get, list, watch, create, patch, delete]
+  - apiGroups: ["", apps]
+    resources: [pods, pods/log, replicasets]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: pasang, namespace: tiket }
+roleRef:
+  { apiGroup: rbac.authorization.k8s.io, kind: Role, name: pasang }
+subjects:
+  - { kind: ServiceAccount, name: pipeline, namespace: tiket }

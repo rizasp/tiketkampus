@@ -95,6 +95,24 @@ jobs:
           $p promtool prom/prometheus:v3.17.0 test rules aturan_test.yml
           $p amtool prom/alertmanager:v0.35.1 check-config alertmanager.yml
 
+  manifes: # berkas YAML yang salah ketik ketahuan sebelum sampai cluster
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - *go
+      - name: susun setiap lingkungan, lalu cocokkan dengan skemanya
+        run: |
+          for env in lokal staging; do
+            kubectl kustomize "deploy/k8s/$env" > "/tmp/$env.yaml"
+          done
+          # Skema Gateway API tidak ikut Kubernetes, jadi dilewati.
+          go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0 \
+            -strict -summary -kubernetes-version 1.37.0 \
+            -skip GatewayClass,Gateway,HTTPRoute \
+            /tmp/lokal.yaml /tmp/staging.yaml deploy/k8s/cluster/kampus.yaml \
+            deploy/k8s/cluster/gerbang.yaml
+
   skema: # selama deploy, dan sesudah rollback, kode lama memakai skema baru
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -182,7 +200,7 @@ jobs:
 
   lulus: # satu-satunya pemeriksaan yang diwajibkan di aturan cabang
     if: always()
-    needs: [server, web, kontrak, pantau, skema, e2e, keamanan]
+    needs: [server, web, kontrak, pantau, manifes, skema, e2e, keamanan]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     env:

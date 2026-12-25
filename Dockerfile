@@ -1,20 +1,23 @@
-# Tahap 1: aplikasi React
-FROM node:22-alpine AS web
+# syntax=docker/dockerfile:1
+# Tahap 1: aplikasi React. Hasilnya berkas teks, sama di semua prosesor.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS web
 WORKDIR /src/web-react
 COPY web-react/package.json web-react/package-lock.json ./
-RUN npm ci --ignore-scripts
+RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts
 COPY web /src/web
 COPY web-react ./
 RUN npm run build
 
-# Tahap 2: server Go
-FROM golang:1.27-alpine AS server
+# Tahap 2: server Go. Kompilatornya berjalan di prosesor kita, dan
+# menghasilkan program untuk prosesor tujuan.
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS server
 WORKDIR /src
 COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server ./
-ARG COMMIT=dev
-RUN CGO_ENABLED=0 go build -trimpath \
+ARG TARGETOS TARGETARCH COMMIT=dev
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
     -ldflags "-s -w -X tiketkampus/internal/web.Commit=$COMMIT" \
     -o /tiketkampus ./cmd/tiketkampus
 

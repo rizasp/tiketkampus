@@ -84,7 +84,11 @@ produksi ke sana: orangnya membeli tiket, bukan mengikuti percobaan.
 Bila sebuah masalah hanya muncul dengan data sungguhan, cari di
 produksi dengan query yang tidak menampilkan nama.
 
+## Lebih dari satu server
+
+Lihat [kubernetes.md](kubernetes.md).
+
 ## Yang belum ada
 
-Cadangan basis data (Bab 25), lebih dari satu server (Bab 23), dan
-pemeriksa yang berdiri di luar server ini.
+Cadangan basis data (Bab 25) dan pemeriksa yang
+berdiri di luar server ini.

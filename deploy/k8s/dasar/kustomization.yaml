@@ -1,0 +1,7 @@
+# Yang sama di semua lingkungan. Yang berbeda ada di lokal/ dan staging/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [app.yaml, worker.yaml, migrasi.yaml, jaringan.yaml]
+configMapGenerator: # namanya diberi hash isinya, mis. setelan-7g2h5kf9
+  - name: setelan
+    envs: [setelan.env]

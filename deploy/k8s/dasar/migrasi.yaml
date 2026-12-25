@@ -1,0 +1,33 @@
+# Dijalankan pasang.sh sebelum yang lain, dan ditunggu sampai selesai.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrasi
+  labels: { tahap: migrasi }
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    metadata: { labels: { app: migrasi } }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: migrasi
+          image: tiketkampus
+          args: [migrate]
+          env:
+            - { name: TIKET_ENV, value: production }
+            - { name: TIKET_BASE_URL, value: "http://localhost" }
+          envFrom: # satu-satunya yang masuk sebagai pemilik basis data
+            - secretRef: { name: tiket-migrasi }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
