@@ -424,7 +424,7 @@ export interface paths {
         put?: never;
         /**
          * Terima kabar pembayaran
-         * @description Dipanggil gerbang pembayaran, bukan browser. Ditandatangani menurut Standard Webhooks. Kabar dengan webhook-id yang sama boleh dikirim berulang; jawaban selain 2xx berarti kirim lagi.
+         * @description Dipanggil gerbang pembayaran, bukan browser. Ditandatangani menurut Standard Webhooks. Kabar dengan webhook-id yang sama boleh dikirim berulang; jawaban selain 2xx berarti kirim lagi. Dilayani program cmd/pembayaran, bukan aplikasi utama.
          */
         post: operations["receivePayment"];
         delete?: never;
@@ -1848,8 +1848,6 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["RateLimited"];
         };
     };
     getPushKey: {

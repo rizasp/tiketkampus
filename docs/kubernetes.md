@@ -42,7 +42,10 @@ Dibuat sekali oleh pengelola, dari berkas yang tidak masuk Git:
       --from-env-file=tiket-migrasi.env
 
 `tiket-app` berisi `TIKET_DATABASE_URL` (peran `tiket_app`, dengan
-`pool_max_conns=8`) dan `TIKET_AMQP_URL`. `tiket-migrasi` berisi
+`pool_max_conns=8`), `TIKET_AMQP_URL`, dan dua token antarlayanan.
+Rahasia `pembayaran` dan `notifikasi` dibuat dengan cara yang sama; isinya
+lihat `lokal/kustomization.yaml`. Basis data keduanya disiapkan sekali
+dengan `deploy/layanan.sql`. `tiket-migrasi` berisi
 `TIKET_DATABASE_URL` milik pemilik dan `TIKET_APP_DB_PASSWORD`.
 
 Rahasia yang diganti tidak dibaca ulang oleh Pod yang sudah berjalan:
@@ -68,8 +71,9 @@ batas bawahnya setengah jam sebelumnya, dan turunkan sesudahnya:
     kubectl -n tiket patch hpa app -p '{"spec":{"minReplicas":6}}'
 
 Koneksi basis data: Pod app paling banyak x 8, ditambah 1 selama
-penggantian, ditambah worker. (6 + 1 + 2) x 8 = 72, di bawah
-`max_connections` 100. Bila `maxReplicas` dinaikkan, hitung lagi.
+penggantian, ditambah worker. (6 + 1 + 2) x 8 = 72. Pembayaran dan notifikasi masing-masing paling
+banyak 3 x 4 = 12. Jumlahnya 96, di bawah `max_connections` 100 dengan
+sisa yang tipis. Bila `maxReplicas` dinaikkan, hitung lagi.
 
 ## Bila ada yang salah
 

@@ -1,7 +1,6 @@
 package privacy
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -15,7 +14,6 @@ import (
 
 	"tiketkampus/internal/db"
 	"tiketkampus/internal/db/dbtest"
-	"tiketkampus/internal/eticket"
 )
 
 const rina = 4 // peserta di data contoh
@@ -281,29 +279,13 @@ func TestExpire(t *testing.T) {
 	}
 }
 
-type outboxMailer struct {
-	sent   []eticket.Mail
-	before func()
-}
-
-func (*outboxMailer) Domain() string { return "kampus.example" }
-
-func (m *outboxMailer) Send(_ context.Context, e eticket.Mail) error {
-	m.sent = append(m.sent, e)
-	if m.before != nil {
-		m.before()
-	}
-	return nil
-}
-
 func TestNewsletter(t *testing.T) {
-	s, m := newTest(t), &outboxMailer{}
+	s := newTest(t)
 	send := func(want int) {
 		t.Helper()
-		n, err := s.SendNewsletter(t.Context(), m, "https://tk.example",
-			time.Now())
+		n, err := s.SendNewsletter(t.Context(), time.Now())
 		if n != want || err != nil {
-			t.Fatalf("terkirim %d, %v; seharusnya %d", n, err, want)
+			t.Fatalf("dititipkan %d, %v; seharusnya %d", n, err, want)
 		}
 	}
 	send(0) // belum ada yang menyetujui: tidak ada yang dikirimi
@@ -318,12 +300,13 @@ func TestNewsletter(t *testing.T) {
 		}
 	}
 	send(1)
-	send(0) // minggu yang sama
-	if m.sent[0].To != "rina@mhs.example" ||
-		!strings.Contains(m.sent[0].Text, m.sent[0].Unsubscribe) {
-		t.Errorf("%+v", m.sent[0])
+	body := get[string](t, s.DB, `SELECT body::text FROM outbox
+		WHERE key = 'newsletter.due'`)
+	if strings.Contains(body, "rina") {
+		t.Errorf("data pribadi masuk antrean: %s", body)
 	}
-	_, id, _ := strings.Cut(m.sent[0].Unsubscribe, "/berhenti/")
+	id := get[string](t, s.DB, `SELECT body->>'consent_id' FROM outbox
+		WHERE key = 'newsletter.due'`)
 	for range 2 {
 		if err := s.Withdraw(t.Context(), id); err != nil {
 			t.Fatal(err)
@@ -336,12 +319,5 @@ func TestNewsletter(t *testing.T) {
 	if c.Granted || err != nil {
 		t.Error(c, err)
 	}
-	// UKM menarik persetujuan sementara email HMIF sedang dikirim.
-	exec(t, s.DB, `DELETE FROM sent_emails; DELETE FROM consents;
-		INSERT INTO consents (user_id, purpose, notice)
-		VALUES (1, 'newsletter', 'x'), (2, 'newsletter', 'x')`)
-	m.before = func() {
-		exec(t, s.DB, `UPDATE consents SET withdrawn_at = now()`)
-	}
-	send(1)
+	send(0)
 }

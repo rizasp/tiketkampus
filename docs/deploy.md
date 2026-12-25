@@ -12,7 +12,9 @@
 ## Rollback
 
 1. Buka ringkasan deploy terakhir yang baik. Salin commit dan digest-nya.
-2. Actions > Deploy > Run workflow, lalu isi keduanya.
+2. Actions > Deploy > Run workflow, lalu isi keduanya. Pilih `semua`,
+   atau satu layanan saja bila hanya itu yang bermasalah
+   ([layanan.md](layanan.md)).
 3. Setelah tenang, buat pull request yang membalik perubahannya
    (`git revert`). Tanpa itu, deploy berikutnya membawa masalah yang sama.
 
@@ -23,8 +25,9 @@ dapat dipakai kode versi sebelumnya (job `skema`).
 
 1. Pasang Docker dan plugin Compose. Buat pengguna `deploy` di grup
    `docker`.
-2. Salin `deploy/compose.yaml`, `Caddyfile`, dan `pasang.sh` ke
-   `/srv/tiketkampus`. Isi `.env` dari `env.contoh`, lalu `chmod 600`.
+2. Salin `deploy/compose.yaml`, `Caddyfile`, `layanan.sql`, dan
+   `pasang.sh` ke `/srv/tiketkampus`. Isi `.env` dari `env.contoh` dan
+   `app.env` dari `app.env.contoh`, lalu `chmod 600` keduanya.
    Pasang `deploy/journald.conf` supaya log dihapus sesudah 30 hari.
 3. Tulis nama image di `repositori`, mis. `ghcr.io/hmif/tiketkampus`.
 4. Buat kunci SSH khusus: `ssh-keygen -t ed25519 -f kunci -N ''`. Pasang
@@ -46,7 +49,7 @@ sudah berjalan sejak Bab 18, tambahkan `APP_DB_PASSWORD` ke `.env` dan
 salin `compose.yaml` yang baru sebelum deploy berikutnya.
 
 Anggota grup `docker` setara dengan root. Kunci itu dibatasi pada satu
-perintah, dan `pasang.sh` hanya menerima digest.
+perintah, dan `pasang.sh` hanya menerima nama layanan dan digest.
 
 `pasang.sh` mencatat versi yang terpasang di `versi.yaml`. Jangan
 menyuntingnya. Berkas itu membuat `docker compose logs`, `ps`, dan `up`

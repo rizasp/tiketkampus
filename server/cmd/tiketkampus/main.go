@@ -1,7 +1,7 @@
-// TiketKampus — langkah 18 (Bab 23): container dan Kubernetes.
+// TiketKampus — langkah 19 (Bab 24): pembayaran dan notifikasi terpisah.
 //
 //	tiketkampus           menjalankan migrasi lalu server
-//	tiketkampus worker    mengerjakan antrean: e-tiket, war tiket, dll.
+//	tiketkampus worker    mengerjakan antrean: pembayaran, war tiket, dll.
 //	tiketkampus mati <antrean> [ulangi]
 //	                      melihat atau mengantar lagi pesan yang gagal
 //	tiketkampus sehat     bertanya kepada server yang sedang berjalan
@@ -13,7 +13,9 @@
 //	tiketkampus hapuslagi mengulang penghapusan sesudah pemulihan cadangan
 //	tiketkampus inventaris
 //	                      mencetak rekam kegiatan pemrosesan
-//	tiketkampus vapid     membuat pasangan kunci untuk Web Push
+//
+// Dua layanan lain mempunyai programnya sendiri: cmd/pembayaran dan
+// cmd/notifikasi.
 package main
 
 import (
@@ -42,8 +44,10 @@ import (
 	"tiketkampus/internal/graph"
 	"tiketkampus/internal/observe"
 	"tiketkampus/internal/order"
+	"tiketkampus/internal/partner"
 	"tiketkampus/internal/privacy"
 	"tiketkampus/internal/push"
+	"tiketkampus/internal/service"
 	"tiketkampus/internal/stock"
 	"tiketkampus/internal/storage"
 	"tiketkampus/internal/web"
@@ -69,15 +73,8 @@ func run() error {
 	case "inventaris":
 		privacy.WriteInventory(os.Stdout)
 		return nil
-	case "vapid":
-		private, public, err := push.GenerateKeys()
-		if err == nil {
-			fmt.Printf("TIKET_VAPID_PUBLIC_KEY=%s\n"+
-				"TIKET_VAPID_PRIVATE_KEY=%s\n", public, private)
-		}
-		return err
 	case "sehat":
-		return healthy(cmp.Or(os.Getenv("TIKET_ADDR"), ":8080"))
+		return service.Healthy(cmp.Or(os.Getenv("TIKET_ADDR"), ":8080"))
 	default:
 		return fmt.Errorf("perintah tidak dikenal: %q", cmd)
 	}
@@ -86,12 +83,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	opts := &slog.HandlerOptions{ReplaceAttr: privacy.MaskAttr}
-	var h slog.Handler = slog.NewTextHandler(os.Stdout, opts)
-	if cfg.Env == "production" {
-		h = slog.NewJSONHandler(os.Stdout, opts) // mudah diolah mesin
-	}
-	log := slog.New(observe.LogHandler{Handler: h})
+	log := observe.NewLog(cfg.Env == "production")
 
 	switch cmd {
 	case "mati":
@@ -103,8 +95,8 @@ func run() error {
 	}
 
 	// Dipasang sebelum basis data dibuka, supaya query-nya ikut terekam.
-	service := "tiketkampus-" + cmd
-	flush, err := observe.Tracing(context.Background(), service,
+	name := "tiketkampus-" + cmd
+	flush, err := observe.Tracing(context.Background(), name,
 		web.Commit, cfg.TraceURL, cfg.TraceRatio)
 	if err != nil {
 		return err
@@ -144,8 +136,8 @@ func run() error {
 		return db.Seed(context.Background(), pool)
 	case "kabar":
 		n, err := (&privacy.Service{DB: pool}).SendNewsletter(
-			context.Background(), cfg.Mail, cfg.BaseURL, time.Now())
-		log.Info("kabar acara dikirim", "jumlah", n)
+			context.Background(), time.Now())
+		log.Info("kabar acara dititipkan", "jumlah", n)
 		return err
 	case "hapuslagi":
 		n, err := (&privacy.Service{DB: pool}).EraseAgain(
@@ -215,12 +207,10 @@ func run() error {
 
 	// Perakitan lapisan: repository → service → handler.
 	app := &web.App{
-		Events:   event.NewService(events, time.Now),
-		Orders:   order.NewService(orders, time.Now),
-		Payments: orders,
-		Privacy:  &privacy.Service{DB: pool},
-		Payment:  cfg.Payment,
-		Stock:    hub,
+		Events:  event.NewService(events, time.Now),
+		Orders:  order.NewService(orders, time.Now),
+		Privacy: &privacy.Service{DB: pool},
+		Stock:   hub,
 		Auth: auth.NewService(auth.NewPostgresRepository(pool),
 			time.Now),
 		// Cadangan lima detik untuk lonjakan singkat (mis. war tiket).
@@ -253,8 +243,8 @@ func run() error {
 	} else {
 		log.Warn("TIKET_S3_BUCKET kosong: fitur poster dimatikan")
 	}
-	if cfg.Push.PublicKey != "" {
-		app.Push = push.NewService(pool, cfg.Push, cfg.BaseURL, time.Now)
+	if cfg.VAPIDPublicKey != "" {
+		app.Push = push.NewService(pool, cfg.VAPIDPublicKey, time.Now)
 	} else {
 		log.Warn("TIKET_VAPID_PUBLIC_KEY kosong: pengingat dimatikan")
 	}
@@ -263,8 +253,17 @@ func run() error {
 	} else {
 		log.Warn("TIKET_LLM_URL kosong: asisten dimatikan")
 	}
-	if cfg.Payment.URL == "" {
-		log.Warn("TIKET_PAYMENT_URL kosong: pembayaran dimatikan")
+	if cfg.PaymentURL != "" {
+		app.Payment = partner.NewPayments(cfg.PaymentURL, cfg.PaymentToken)
+	} else {
+		log.Warn("TIKET_PAYMENT_SERVICE kosong: pembayaran dimatikan")
+	}
+	if cfg.PartnerAddr != "" { // pintu untuk layanan notifikasi
+		h := partner.Handler(pool, cfg.PartnerToken, cfg.BaseURL, log)
+		err := service.Listen(ctx, cfg.PartnerAddr, h, log)
+		if err != nil {
+			return err
+		}
 	}
 	srv := &http.Server{
 		Addr:              cfg.Addr,

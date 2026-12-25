@@ -16,7 +16,6 @@ import (
 	"tiketkampus/internal/db/dbtest"
 	"tiketkampus/internal/event"
 	"tiketkampus/internal/order"
-	"tiketkampus/internal/payment"
 	"tiketkampus/internal/storage"
 )
 
@@ -38,10 +37,9 @@ func newTestApp(t *testing.T, change ...func(*App)) http.Handler {
 	users.AddUser("rina@mhs.example", "Rina", auth.Attendee, pw)
 	events := event.NewMemoryRepository(event.SeedAt(now()))
 	app := &App{
-		Payments:       fakePayments{},
 		Privacy:        &fakePrivacy{},
 		PrivacyContact: "privasi@kampus.example",
-		Payment:        payment.Config{URL: "https://bayar.example", Secret: pw},
+		Payment:        fakePayment{},
 		Events:         event.NewService(events, now),
 		Orders:         order.NewService(stubOrders{}, now),
 		Auth:           auth.NewService(users, now),

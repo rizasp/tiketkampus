@@ -113,12 +113,28 @@ groups:
       # Belum terasa sebagai pesanan gagal, tetapi e-tiketnya tertahan.
       - alert: AntreanMacet
         expr: >
-          tiket_outbox_oldest_seconds > 300 or up{job="worker"} == 0
+          tiket_outbox_oldest_seconds > 300
+          or up{job=~"worker|notifikasi"} == 0
         for: 5m
         labels: { tingkat: bangunkan }
         annotations:
           ringkas: Pembeli yang sudah membayar belum menerima e-tiket
           langkah: docs/pantau.md#antreanmacet
+      # Orang masih dapat memesan, tetapi tidak dapat membayar.
+      - alert: PembayaranMati
+        expr: up{job="pembayaran"} == 0
+        for: 2m
+        labels: { tingkat: bangunkan }
+        annotations:
+          ringkas: Layanan pembayaran tidak menjawab selama dua menit
+          langkah: docs/pantau.md#pembayaranmati
+      # Uang sudah masuk, dan aplikasi utama belum menerima atau menolak.
+      - alert: UangMenggantung
+        expr: bayar_undecided_oldest_seconds > 600
+        labels: { tingkat: bangunkan }
+        annotations:
+          ringkas: Ada pembayaran yang belum diputuskan sejak 10 menit lalu
+          langkah: docs/pantau.md#uangmenggantung
       - alert: PesanMati
         expr: >
           sum by (queue) (rabbitmq_detailed_queue_messages

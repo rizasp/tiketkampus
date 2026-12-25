@@ -4,6 +4,10 @@ on:
     branches: [main]
   workflow_dispatch: # rollback: pasang ulang image yang sudah ada
     inputs:
+      layanan:
+        type: choice
+        options: [semua, app, pembayaran, notifikasi]
+        required: true
       digest:
         description: "sha256:... dari ringkasan deploy sebelumnya"
         required: true
@@ -73,6 +77,7 @@ jobs:
       packages: read
       attestations: read
     env: &tujuan
+      LAYANAN: ${{ inputs.layanan || 'semua' }}
       DIGEST: ${{ inputs.digest || needs.image.outputs.digest }}
       COMMIT: ${{ inputs.commit || github.sha }}
       SITE_URL: ${{ vars.SITE_URL }}
@@ -106,6 +111,7 @@ jobs:
     timeout-minutes: 10
     permissions: *baca
     env:
+      LAYANAN: ${{ inputs.layanan || 'semua' }}
       DIGEST: ${{ inputs.digest || needs.image.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

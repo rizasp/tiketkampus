@@ -736,6 +736,7 @@ paths:
         Dipanggil gerbang pembayaran, bukan browser. Ditandatangani
         menurut Standard Webhooks. Kabar dengan webhook-id yang sama
         boleh dikirim berulang; jawaban selain 2xx berarti kirim lagi.
+        Dilayani program cmd/pembayaran, bukan aplikasi utama.
       parameters:
         - name: webhook-id
           in: header
@@ -759,8 +760,6 @@ paths:
           description: Kabar sudah tersimpan.
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '429': { $ref: '#/components/responses/RateLimited' }
 
   /api/v1/push/key:
     get:

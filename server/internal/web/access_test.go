@@ -39,7 +39,6 @@ var access = map[string]string{
 	"POST /api/v1/orders/{id}/payment":            "1y444",
 	"POST /api/v1/orders/{id}/extend":             "1y444",
 	"GET /api/v1/order-requests/{id}":             "1y444",
-	"POST /api/v1/payments/webhook":               "33333", // tanda tangan
 	"GET /api/v1/push/key":                        "1yyyy",
 	"POST /api/v1/push/subscriptions":             "1yyyy",
 	"DELETE /api/v1/push/subscriptions":           "1yyyy",
@@ -87,6 +86,9 @@ func TestAccess(t *testing.T) {
 		"panitia@hmif.example", "admin@tk.example"}
 	seen := map[string]bool{}
 	for _, p := range promises {
+		if p.path == webhook { // dilayani cmd/pembayaran
+			continue
+		}
 		op := p.method + " " + p.path
 		want, ok := access[op]
 		if !ok {

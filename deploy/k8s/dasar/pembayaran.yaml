@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pembayaran
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: pembayaran } }
+  template:
+    metadata: { labels: { app: pembayaran } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: pembayaran
+          image: pembayaran # image yang sama dengan app; lihat Dockerfile
+          command: [/pembayaran]
+          ports:
+            - { name: umum, containerPort: 8091 }
+            - { name: mitra, containerPort: 8092 }
+            - { name: metrik, containerPort: 9090 }
+          env:
+            - { name: BAYAR_ENV, value: production }
+            - { name: BAYAR_METRICS_ADDR, value: ":9090" }
+          envFrom: [{ secretRef: { name: pembayaran } }]
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: umum }
+            periodSeconds: 2
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      terminationGracePeriodSeconds: 45 # satu pekerjaan paling lama 30 d
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pembayaran
+spec:
+  selector: { app: pembayaran }
+  ports:
+    - { name: umum, port: 80, targetPort: umum }
+    - { name: mitra, port: 8092, targetPort: mitra }

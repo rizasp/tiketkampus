@@ -1,66 +1,23 @@
 package worker
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"log/slog"
-	"net"
-	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"tiketkampus/internal/assistant"
+	"tiketkampus/internal/broker"
 	"tiketkampus/internal/db"
 	"tiketkampus/internal/db/dbtest"
-	"tiketkampus/internal/eticket"
 	"tiketkampus/internal/event"
 	"tiketkampus/internal/order"
 	"tiketkampus/internal/testenv"
 )
 
-// mailbox adalah server surat kecil yang menghitung email diterima.
-func mailbox(t *testing.T) (addr string, received *atomic.Int64) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { l.Close() })
-	received = new(atomic.Int64)
-	serve := func(c net.Conn) {
-		defer c.Close()
-		fmt.Fprint(c, "220 siap\r\n")
-		body := false
-		for r := bufio.NewScanner(c); r.Scan(); {
-			switch line := r.Text(); {
-			case body && line == ".":
-				body = false
-				received.Add(1)
-				fmt.Fprint(c, "250 diterima\r\n")
-			case body:
-			case strings.HasPrefix(line, "DATA"):
-				body = true
-				fmt.Fprint(c, "354 silakan\r\n")
-			default:
-				fmt.Fprint(c, "250 ok\r\n")
-			}
-		}
-	}
-	go func() {
-		for {
-			c, err := l.Accept()
-			if err != nil {
-				return
-			}
-			go serve(c)
-		}
-	}()
-	return l.Addr().String(), received
-}
-
-// TestPipeline menjalankan alurnya dari ujung ke ujung: antrean
-// penjualan, pembayaran, outbox, broker, lalu email.
+// TestPipeline menjalankan alur aplikasi utama dari ujung ke ujung:
+// antrean penjualan, pembayaran, outbox, lalu kabar untuk layanan lain.
 func TestPipeline(t *testing.T) {
 	url := testenv.Start(t, testenv.RabbitMQ)
 	pool := dbtest.New(t)
@@ -69,11 +26,28 @@ func TestPipeline(t *testing.T) {
 	if err := db.Seed(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	addr, received := mailbox(t)
+	// Test ini berperan sebagai dua layanan lain.
+	b, err := broker.Open(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	got := make(chan string, 10)
+	for name, key := range map[string]string{"putusan": "payment.decided",
+		"etiket": "order.paid"} {
+		q := broker.Queue{Name: name, Keys: []string{key}, Retries: 1,
+			Delay: time.Second}
+		if err := b.Declare(q); err != nil {
+			t.Fatal(err)
+		}
+		go b.Consume(ctx, name, 1, func(_ context.Context,
+			m broker.Message) error {
+			got <- m.Key + " " + string(m.Body)
+			return nil
+		})
+	}
 	repo := order.NewPostgresRepository(pool)
 	w := &Worker{DB: pool, AMQPURL: url, Orders: repo,
-		Tickets: eticket.NewService(pool, eticket.Mailer{Addr: addr,
-			From: "tiket@kampus.example"}, "https://tiket.example"),
 		Search: &assistant.Store{DB: pool, Embedder: "tiruan",
 			Embed: func(_ context.Context, texts ...string) ([][]float32,
 				error) {
@@ -101,19 +75,28 @@ func TestPipeline(t *testing.T) {
 	if err != nil || q.State != "succeeded" || q.OrderID == 0 {
 		t.Fatalf("antrean: %+v, %v", q, err)
 	}
-	for range 2 { // kabar pembayaran yang sama tiba dua kali
-		refund, err := repo.Pay(ctx, order.Payment{ID: "pay_1",
-			OrderID: q.OrderID, Amount: 500000})
-		if refund || err != nil {
-			t.Fatalf("bayar: %v, %v", refund, err)
+	news := fmt.Sprintf(`{"payment_id":"pay_1","order_id":%d,`+
+		`"amount":500000}`, q.OrderID)
+	for i := range 2 { // kabar pembayaran yang sama tiba dua kali
+		err := b.Publish(ctx, broker.Message{ID: fmt.Sprint("m", i),
+			Key: "payment.received", Body: []byte(news)})
+		if err != nil {
+			t.Fatal(err)
 		}
 	}
-	for received.Load() == 0 && ctx.Err() == nil {
-		time.Sleep(50 * time.Millisecond)
+	count := map[string]int{}
+	for range 3 { // dua jawaban yang sama, dan satu e-tiket
+		select {
+		case m := <-got:
+			count[m]++
+		case <-ctx.Done():
+			t.Fatalf("hanya menerima %v", count)
+		}
 	}
-	time.Sleep(500 * time.Millisecond) // beri waktu bagi email kedua
-	if received.Load() != 1 {
-		t.Errorf("%d email terkirim", received.Load())
+	yes := fmt.Sprintf(`payment.decided {"accepted": true, "order_id": %d`+
+		`, "payment_id": "pay_1"}`, q.OrderID)
+	if count[yes] != 2 || len(count) != 2 || len(got) != 0 {
+		t.Errorf("pesan yang keluar: %v", count)
 	}
 	// Acara yang diubah penyelenggara masuk indeks asisten.
 	_, err = event.NewPostgresRepository(pool).SetInfo(ctx, 2, 1,

@@ -10,8 +10,10 @@ services:
       TIKET_DATABASE_URL: postgres://tiket:tiket@db/tiketkampus
       TIKET_REDIS_URL: redis://redis:6379/0
       TIKET_AMQP_URL: amqp://guest:guest@rabbitmq/
-      TIKET_SMTP_ADDR: mailpit:1025
-      TIKET_MAIL_FROM: tiket@kampus.example
+      TIKET_PAYMENT_SERVICE: http://pembayaran:8092
+      TIKET_PAYMENT_TOKEN: &bayar token-pembayaran-dev-saja
+      TIKET_PARTNER_ADDR: ":8081"
+      TIKET_PARTNER_TOKEN: &notif token-notifikasi-dev-saja
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -25,6 +27,39 @@ services:
     <<: *app
     command: worker
     ports: []
+  # Dua layanan Bab 24, masing-masing dengan basis datanya sendiri.
+  pembayaran:
+    <<: *app
+    entrypoint: ["/pembayaran"]
+    ports: []
+    environment:
+      BAYAR_DATABASE_URL: postgres://bayar:bayar@db/bayar
+      BAYAR_AMQP_URL: amqp://guest:guest@rabbitmq/
+      BAYAR_GATE_URL: http://gerbang.localhost:8090
+      BAYAR_GATE_SECRET: &gerbang rahasia-gerbang-dev-saja
+      BAYAR_TOKEN: *bayar
+  notifikasi:
+    <<: *app
+    entrypoint: ["/notifikasi"]
+    ports: []
+    environment:
+      NOTIF_DATABASE_URL: postgres://notif:notif@db/notif
+      NOTIF_AMQP_URL: amqp://guest:guest@rabbitmq/
+      NOTIF_APP_URL: http://app:8081
+      NOTIF_APP_TOKEN: *notif
+      NOTIF_SMTP_ADDR: mailpit:1025
+      NOTIF_MAIL_FROM: tiket@kampus.example
+  # Gerbang pembayaran tiruan. Nama *.localhost dibuka browser di
+  # komputer ini, dan di dalam jaringan container menunjuk ke sini.
+  gerbang:
+    build: { context: .., target: server }
+    profiles: [penuh]
+    command: >-
+      go run ./cmd/gerbang -addr :8090
+      -webhook http://pembayaran:8091/api/v1/payments/webhook
+    environment: { BAYAR_GATE_SECRET: *gerbang }
+    networks: { default: { aliases: [gerbang.localhost] } }
+    ports: ["127.0.0.1:8090:8090"]
   db:
     # postgres:18 ditambah ekstensi pgvector (Bab 16)
     image: pgvector/pgvector:pg18
@@ -32,10 +67,14 @@ services:
       POSTGRES_USER: tiket
       POSTGRES_PASSWORD: tiket   # hanya untuk komputer sendiri
       POSTGRES_DB: tiketkampus
+      BAYAR_DB_PASSWORD: bayar
+      NOTIF_DB_PASSWORD: notif
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql
+      # Hanya dibaca saat pgdata masih kosong; lihat docs/layanan.md.
+      - ../deploy/layanan.sql:/docker-entrypoint-initdb.d/layanan.sql:ro
     healthcheck: # "menyala" belum berarti "siap menerima koneksi"
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tiket"]
       interval: 2s

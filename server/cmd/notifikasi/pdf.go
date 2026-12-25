@@ -1,4 +1,4 @@
-package eticket
+package main
 
 import (
 	"bytes"
@@ -9,7 +9,7 @@ import (
 )
 
 // render membuat PDF ukuran A5, satu halaman untuk setiap tiket.
-func render(t Ticket) ([]byte, error) {
+func render(t ticket) ([]byte, error) {
 	pdf := fpdf.New("P", "mm", "A5", "")
 	pdf.SetMargins(15, 18, 15)
 	pdf.SetTitle("E-tiket "+t.Event, true)

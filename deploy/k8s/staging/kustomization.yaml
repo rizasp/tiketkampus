@@ -1,6 +1,7 @@
 # Basis data, Redis, broker, dan server surat berada di luar cluster.
 # Rahasianya dibuat sekali oleh pengelola (docs/kubernetes.md) dan tidak
-# pernah masuk Git: tiket-app dan tiket-migrasi.
+# pernah masuk Git: tiket-app, tiket-migrasi,
+# pembayaran, dan notifikasi.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: tiket
@@ -9,12 +10,17 @@ images: # digest diisi pasang.sh
   - name: tiketkampus
     newName: ghcr.io/hmif/tiketkampus
     digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  - name: pembayaran
+    newName: ghcr.io/hmif/tiketkampus
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  - name: notifikasi
+    newName: ghcr.io/hmif/tiketkampus
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
 configMapGenerator:
   - name: setelan
     behavior: merge
     literals:
       - TIKET_BASE_URL=https://staging.tiket.kampus.example
-      - TIKET_SMTP_ADDR=surat.kampus.example:587
       - TIKET_REDIS_URL=redis://redis.dalam.kampus.example:6379/0
 patches:
   - target: { kind: HTTPRoute, name: app }

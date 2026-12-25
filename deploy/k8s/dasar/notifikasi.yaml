@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifikasi
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: notifikasi } }
+  template:
+    metadata: { labels: { app: notifikasi } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: notifikasi
+          image: notifikasi # image yang sama dengan app; lihat Dockerfile
+          command: [/notifikasi]
+          ports:
+            - { name: metrik, containerPort: 9090 }
+          env:
+            - { name: NOTIF_ENV, value: production }
+            - { name: NOTIF_METRICS_ADDR, value: ":9090" }
+            - { name: NOTIF_APP_URL, value: "http://app:8081" }
+          envFrom: [{ secretRef: { name: notifikasi } }]
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      terminationGracePeriodSeconds: 45 # satu pekerjaan paling lama 30 d

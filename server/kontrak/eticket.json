@@ -1,0 +1,11 @@
+{
+  "order_id": 7,
+  "event": "Konser Amal",
+  "venue": "Aula Barat",
+  "starts_at": "2027-01-20T12:00:00Z",
+  "type": "Reguler",
+  "name": "Rina",
+  "email": "rina@mhs.example",
+  "codes": ["TK-AAAAAAAAAAAA", "TK-BBBBBBBBBBBB"],
+  "url": "https://tiket.kampus.example/app/tickets"
+}

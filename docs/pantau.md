@@ -27,7 +27,7 @@ memutuskan kapan fitur dilanjutkan.
 
 Nomor trace sama di ketiganya: `X-Request-Id` di jawaban, `trace_id` di
 log, dan kotak pencarian di Jaeger. Hanya 5% trace yang dikirim
-(`TIKET_TRACE_RATIO`); nomornya tetap ada di log untuk semuanya.
+(`TRACE_RATIO` di `.env`); nomornya tetap ada di log untuk semuanya.
 
 ## Bila ada peringatan
 
@@ -76,8 +76,33 @@ Akibat: tidak ada yang dapat membuka apa pun.
 
 Akibat: pembeli sudah membayar, tetapi e-tiketnya belum datang.
 
-1. `docker compose ps worker rabbitmq`, lalu log keduanya.
-2. Tidak ada yang hilang: outbox dikirim begitu keduanya pulih.
+1. `docker compose ps worker notifikasi rabbitmq`, lalu log ketiganya.
+2. Notifikasi hidup tetapi `connection refused`: ia menanyakan isi surat
+   kepada `app` di port 8081.
+3. Tidak ada yang hilang: outbox dikirim begitu semuanya pulih.
+
+### PembayaranMati
+
+Akibat: orang dapat memesan, tetapi tidak dapat membayar. Kursinya tetap
+ditahan sampai batas waktunya.
+
+1. `docker compose ps pembayaran`, lalu `docker compose logs pembayaran
+   --tail 50`.
+2. Sesudah deploy layanan ini: kembalikan layanan ini saja
+   ([deploy.md](deploy.md)). Yang lain tidak perlu ikut.
+3. Kabar yang ditolak selama ia mati dikirim lagi oleh gerbang.
+
+### UangMenggantung
+
+Akibat: uang pembeli sudah masuk, tetapi pesanannya belum lunas dan
+uangnya belum dikembalikan.
+
+1. Worker aplikasi utama hidup? Ia yang memutuskan.
+2. `docker compose exec app /tiketkampus mati pembayaran`: ada pesan yang
+   ditinggalkan?
+3. Daftarnya: `SELECT * FROM payments WHERE status = 'received'` di basis
+   data `bayar`. Cari `payment_id`-nya di Jaeger atau di log kedua
+   layanan.
 
 ### PesanMati
 

@@ -1,12 +1,17 @@
-// Package payment menghubungkan TiketKampus dengan gerbang pembayaran:
-// tautan menuju halaman bayar, dan webhook yang datang sesudahnya.
+// Package payment adalah bahasa gerbang pembayaran: tautan menuju
+// halaman bayar, webhook, dan pengembalian uang. Sejak Bab 24 hanya
+// layanan pembayaran dan gerbang tiruan yang memakainya.
 package payment
 
 import (
+	"bytes"
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -15,7 +20,7 @@ import (
 )
 
 type Config struct {
-	URL    string // halaman bayar milik gerbang; kosong = dimatikan
+	URL    string // alamat gerbang, mis. https://bayar.example
 	Secret string // rahasia bersama untuk tanda tangan
 }
 
@@ -35,7 +40,7 @@ func (c Config) PageURL(orderID, amount int, back string) string {
 	q := url.Values{"order": {strconv.Itoa(orderID)},
 		"amount": {strconv.Itoa(amount)}, "back": {back}}
 	q.Set("signature", c.sign(q.Encode()))
-	return c.URL + "?" + q.Encode()
+	return c.URL + "/bayar?" + q.Encode()
 }
 
 // ValidPage dipakai gerbang tiruan untuk memeriksa tautan di atas.
@@ -74,4 +79,30 @@ func (c Config) Verify(h http.Header, body []byte, now time.Time) error {
 		}
 	}
 	return ErrSignature
+}
+
+// Refund meminta gerbang mengembalikan seluruh uang satu pembayaran. Id
+// yang sama boleh dikirim berulang: gerbang mengembalikannya sekali.
+func (c Config) Refund(ctx context.Context, id string,
+	amount int) error {
+	body, err := json.Marshal(map[string]any{"payment_id": id,
+		"amount": amount})
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, "POST", c.URL+"/refunds",
+		bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	c.Sign(req.Header, "refund_"+id, body, time.Now())
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 300 {
+		return fmt.Errorf("gerbang menjawab %s", res.Status)
+	}
+	return nil
 }

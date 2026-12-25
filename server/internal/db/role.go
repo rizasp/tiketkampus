@@ -19,7 +19,13 @@ func AppRole(ctx context.Context, pool *pgxpool.Pool,
 			GRANT SELECT, INSERT, UPDATE, DELETE
 				ON ALL TABLES IN SCHEMA public TO tiket_app;
 			REVOKE INSERT, UPDATE, DELETE
-				ON goose_db_version FROM tiket_app`)
+				ON goose_db_version FROM tiket_app;
+			DO $$ BEGIN -- peran layanan lain tidak boleh masuk (Bab 24)
+			EXECUTE format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC',
+				current_database());
+			EXECUTE format('GRANT CONNECT ON DATABASE %I TO tiket_app',
+				current_database());
+			END $$`)
 		if err != nil {
 			return err
 		}

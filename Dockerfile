@@ -8,7 +8,7 @@ COPY web /src/web
 COPY web-react ./
 RUN npm run build
 
-# Tahap 2: server Go. Kompilatornya berjalan di prosesor kita, dan
+# Tahap 2: tiga program Go. Kompilatornya berjalan di prosesor kita, dan
 # menghasilkan program untuk prosesor tujuan.
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS server
 WORKDIR /src
@@ -19,11 +19,13 @@ ARG TARGETOS TARGETARCH COMMIT=dev
 RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
     -ldflags "-s -w -X tiketkampus/internal/web.Commit=$COMMIT" \
-    -o /tiketkampus ./cmd/tiketkampus
+    -o /program/ ./cmd/tiketkampus ./cmd/pembayaran ./cmd/notifikasi
 
 # Tahap 3: yang dikirim. Tanpa shell, tanpa npm, tanpa kompilator.
+# Satu image untuk tiga layanan. compose.yaml memilih programnya, dan
+# setiap layanan boleh memakai versi image yang berbeda (Subbab 24.10).
 FROM gcr.io/distroless/static-debian13:nonroot
-COPY --from=server /tiketkampus /tiketkampus
+COPY --from=server /program/ /
 COPY --from=web /src/web-react/dist /web
 ENV TIKET_WEB_DIR=/web
 EXPOSE 8080

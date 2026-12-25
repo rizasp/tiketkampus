@@ -24,6 +24,7 @@ spec: # replicas tidak ditulis: itu urusan HorizontalPodAutoscaler
           image: tiketkampus
           ports:
             - { name: http, containerPort: 8080 }
+            - { name: mitra, containerPort: 8081 }
             - { name: metrik, containerPort: 9090 }
           envFrom:
             - configMapRef: { name: setelan }
@@ -55,7 +56,9 @@ metadata:
   name: app
 spec:
   selector: { app: app }
-  ports: [{ name: http, port: 80, targetPort: http }]
+  ports:
+    - { name: http, port: 80, targetPort: http }
+    - { name: mitra, port: 8081, targetPort: mitra }
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler

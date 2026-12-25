@@ -51,6 +51,9 @@ var elsewhere = []string{
 	"POST /api/v1/graphql 400", "POST /api/v1/graphql 422",
 }
 
+// webhook dilayani cmd/pembayaran, dan janjinya diuji di sana.
+const webhook = "/api/v1/payments/webhook"
+
 // TestMain menolak kontrak yang menjanjikan sesuatu yang tidak pernah
 // diuji. Hanya berlaku bila seluruh test paket ini dijalankan.
 func TestMain(m *testing.M) {
@@ -61,7 +64,8 @@ func TestMain(m *testing.M) {
 	}
 	for _, p := range promises {
 		_, ok := kept.Load(p)
-		if !ok && !partial && !slices.Contains(elsewhere, p.String()) {
+		if !ok && !partial && p.path != webhook &&
+			!slices.Contains(elsewhere, p.String()) {
 			fmt.Println("dijanjikan, tidak pernah diuji:", p)
 			code = 1
 		}
@@ -90,10 +94,10 @@ func TestPromises(t *testing.T) {
 		a.Guests = &RateLimiter{}
 	})
 	off := start(func(a *App) {
-		a.Posters, a.Push, a.Payment.URL = nil, nil, ""
+		a.Posters, a.Push, a.Payment = nil, nil, nil
 	})
 	for _, p := range promises {
-		if slices.Contains(special, p.String()) {
+		if slices.Contains(special, p.String()) || p.path == webhook {
 			continue
 		}
 		on, cookie := ready, ready.admin
@@ -137,7 +141,6 @@ var special = []string{
 	"GET /api/v1/orders 400",
 	"POST /api/v1/sessions 401",
 	"POST /api/v1/sessions 429",
-	"POST /api/v1/payments/webhook 400",
 	"POST /api/v1/graphql 400",
 	"POST /api/v1/users 503", // TestBusy
 	"POST /api/v1/users/me/export 503",

@@ -15,6 +15,8 @@ services:
       TIKET_DEBUG_ADDR: 127.0.0.1:6060
   worker: { <<: *app, cpuset: "0,1" }
   migrate: *app
+  pembayaran: { <<: *app, cpuset: "0,1" }
+  notifikasi: { <<: *app, cpuset: "0,1" }
   proxy:
     cpuset: "0,1"
     # Jaringan Docker berperan sebagai alamat CDN.

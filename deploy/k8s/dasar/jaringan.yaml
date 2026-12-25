@@ -5,6 +5,9 @@ metadata:
 spec:
   parentRefs: [{ name: gerbang, namespace: gerbang }]
   rules:
+    - matches: # dilayani program lain sejak Bab 24, alamatnya tetap
+        - path: { type: Exact, value: /api/v1/payments/webhook }
+      backendRefs: [{ name: pembayaran, port: 80 }]
     - backendRefs: [{ name: app, port: 80 }]
 ---
 # Bawaannya semua Pod boleh menghubungi semua Pod. Di sini dibalik:
@@ -28,3 +31,27 @@ spec:
         - namespaceSelector:
             matchLabels: { kubernetes.io/metadata.name: gerbang }
       ports: [{ port: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: notifikasi-ke-app
+spec:
+  podSelector: { matchLabels: { app: app } }
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: notifikasi } } }]
+      ports: [{ port: mitra }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ke-pembayaran
+spec:
+  podSelector: { matchLabels: { app: pembayaran } }
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: gerbang }
+      ports: [{ port: umum }]
+    - from: [{ podSelector: { matchLabels: { app: app } } }]
+      ports: [{ port: mitra }]

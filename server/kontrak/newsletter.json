@@ -1,0 +1,6 @@
+{
+  "name": "Rina",
+  "email": "rina@mhs.example",
+  "events": ["Konser Amal (Aula Barat)\nhttps://tiket.example/events/2"],
+  "unsubscribe": "https://tiket.kampus.example/berhenti/0b0e5c1e"
+}

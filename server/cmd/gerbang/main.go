@@ -2,7 +2,7 @@
 // meniru sifat gerbang sungguhan yang paling sering menjebak: kabarnya
 // datang terpisah dari pembeli, dapat terlambat, dan dapat berulang.
 //
-//	TIKET_PAYMENT_SECRET=... go run ./cmd/gerbang
+//	BAYAR_GATE_SECRET=... go run ./cmd/gerbang
 package main
 
 import (
@@ -11,11 +11,13 @@ import (
 	"encoding/json"
 	"flag"
 	"html/template"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
 	"os"
 	"strconv"
+	"sync"
 	"time"
 
 	"tiketkampus/internal/payment"
@@ -24,7 +26,7 @@ import (
 var (
 	addr = flag.String("addr", "127.0.0.1:8090", "alamat dengar")
 	hook = flag.String("webhook",
-		"http://localhost:8080/api/v1/payments/webhook",
+		"http://localhost:8091/api/v1/payments/webhook",
 		"penerima kabar pembayaran")
 	late = flag.Duration("lambat", time.Second, "jeda sebelum kabar pertama")
 )
@@ -47,9 +49,9 @@ var page = template.Must(template.New("").Parse(`<!DOCTYPE html>
 
 func main() {
 	flag.Parse()
-	cfg := payment.Config{Secret: os.Getenv("TIKET_PAYMENT_SECRET")}
+	cfg := payment.Config{Secret: os.Getenv("BAYAR_GATE_SECRET")}
 	if cfg.Secret == "" {
-		log.Fatal("TIKET_PAYMENT_SECRET kosong")
+		log.Fatal("BAYAR_GATE_SECRET kosong")
 	}
 	http.HandleFunc("/bayar", func(w http.ResponseWriter,
 		r *http.Request) {
@@ -67,8 +69,34 @@ func main() {
 		go notify(cfg, id, q)
 		http.Redirect(w, r, q.Get("back"), http.StatusSeeOther)
 	})
+	http.HandleFunc("POST /refunds", refund(cfg))
 	log.Printf("gerbang tiruan di http://%s", *addr)
 	log.Fatal(http.ListenAndServe(*addr, nil))
+}
+
+// refund mengembalikan uang satu kali, berapa kali pun diminta.
+func refund(cfg payment.Config) http.HandlerFunc {
+	var mu sync.Mutex
+	done := map[string]bool{}
+	return func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(io.LimitReader(r.Body, 1<<16))
+		var in struct {
+			ID     string `json:"payment_id"`
+			Amount int    `json:"amount"`
+		}
+		if cfg.Verify(r.Header, body, time.Now()) != nil ||
+			json.Unmarshal(body, &in) != nil {
+			http.Error(w, "ditolak", http.StatusForbidden)
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if !done[in.ID] {
+			log.Printf("%s: Rp%d dikembalikan", in.ID, in.Amount)
+		}
+		done[in.ID] = true
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
 // notify mengirim kabar sampai dijawab 2xx, dengan jeda yang berlipat

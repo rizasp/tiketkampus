@@ -36,6 +36,23 @@ func TestAppRole(t *testing.T) {
 		VALUES ('a@mhs.example', 'A')`); err != nil {
 		t.Errorf("menulis baris: %v", err)
 	}
+	// Peran layanan lain di server PostgreSQL yang sama ditolak di pintu.
+	if _, err := owner.Exec(ctx, `DO $$ BEGIN CREATE ROLE tetangga LOGIN
+		PASSWORD 'x'; EXCEPTION WHEN duplicate_object THEN NULL;
+		END $$`); err != nil {
+		t.Fatal(err)
+	}
+	cfg.ConnConfig.User, cfg.ConnConfig.Password = "tetangga", "x"
+	other, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	var denied *pgconn.PgError
+	if err := other.Ping(ctx); !errors.As(err, &denied) ||
+		denied.Code != "42501" {
+		t.Errorf("peran lain dapat masuk: %v", err)
+	}
 	for _, sql := range []string{
 		"DROP TABLE orders",
 		"ALTER TABLE users ADD COLUMN x text",

@@ -29,10 +29,12 @@ skema basis data dan dengan berkas ini.
 | `tickets` | code | masuk acara | kontrak | 1 tahun sesudah acara |
 | `users` | id, email, name, role, password_hash, created_at | akun | kontrak | selama akun ada |
 
-## Di luar basis data
+## Di luar basis data ini
 
 | Tempat | Data pribadi | Dasar | Disimpan |
 | --- | --- | --- | --- |
+| Layanan pembayaran (`bayar`) | nomor pembayaran | kewajiban hukum | selama pembukuan wajib disimpan |
+| Layanan notifikasi (`notif`) | alamat push yang dicabut, di outbox | persetujuan | 7 hari |
 | Log aplikasi | alamat IP, nomor akun, nama samaran email | kepentingan sah | 30 hari (`deploy/journald.conf`) |
 | Redis | nomor akun dan alamat IP di kunci batas laju | kepentingan sah | paling lama satu jam |
 | Browser pengguna | keranjang, salinan e-tiket | kontrak | sampai keluar |

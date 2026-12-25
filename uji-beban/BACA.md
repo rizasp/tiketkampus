@@ -6,13 +6,14 @@ staging bersama atau produksi**: `data.sql` menolak basis data yang
 berisi pengguna sungguhan, tetapi k6 tidak tahu siapa yang diserangnya.
 
 Butuh sedikitnya empat core. Dari folder `deploy/`, dengan `.env` yang
-memakai `SITE=http://localhost`:
+memakai `SITE=http://localhost` dan `app.env`:
 
     export IMAGE=tiketkampus:uji
     docker build -t $IMAGE ..
     dc="docker compose -f compose.yaml -f ../uji-beban/compose.yaml"
     sql="$dc exec -T db psql -U tiket tiketkampus"
 
+    $dc run --rm siapkan
     $dc run --rm migrate
     $dc run --rm -e TIKET_ENV=development migrate seed
     $sql < ../uji-beban/data.sql

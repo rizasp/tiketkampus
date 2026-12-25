@@ -10,6 +10,10 @@ scrape_configs:
     static_configs: [{ targets: ["app:9090"] }]
   - job_name: worker
     static_configs: [{ targets: ["worker:9090"] }]
+  - job_name: pembayaran
+    static_configs: [{ targets: ["pembayaran:9090"] }]
+  - job_name: notifikasi
+    static_configs: [{ targets: ["notifikasi:9090"] }]
   - job_name: rabbitmq # isi setiap antrean, termasuk *.mati
     metrics_path: /metrics/detailed
     params: { family: [queue_coarse_metrics] }

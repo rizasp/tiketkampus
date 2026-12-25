@@ -15,6 +15,14 @@
 			header Content-Type application/json*
 		}
 	}
+	# Kabar dari gerbang pembayaran dilayani program lain (Bab 24).
+	# Alamatnya tidak berubah, jadi gerbang tidak perlu diberi tahu.
+	handle /api/v1/payments/webhook {
+		reverse_proxy pembayaran:8091 {
+			lb_try_duration 20s
+			lb_try_interval 100ms
+		}
+	}
 	reverse_proxy app:8080 {
 		# Satu alamat saja: pengunjungnya, bukan CDN-nya.
 		header_up X-Forwarded-For {client_ip}

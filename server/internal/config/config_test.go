@@ -30,16 +30,15 @@ func TestLoad(t *testing.T) {
 		t.Error("bucket tanpa kunci akses seharusnya ditolak")
 	}
 	delete(env, "TIKET_S3_BUCKET")
-	env["TIKET_VAPID_PUBLIC_KEY"] = "kunci"
-	if _, err := Load(func(k string) string { return env[k] }); err == nil {
-		t.Error("kunci VAPID tanpa pasangannya seharusnya ditolak")
+	for _, k := range []string{"TIKET_PAYMENT_SERVICE",
+		"TIKET_PARTNER_ADDR"} {
+		env[k] = "http://pembayaran:8092"
+		if _, err := Load(func(k string) string { return env[k] }); err ==
+			nil {
+			t.Errorf("%s tanpa token seharusnya ditolak", k)
+		}
+		delete(env, k)
 	}
-	delete(env, "TIKET_VAPID_PUBLIC_KEY")
-	env["TIKET_PAYMENT_URL"] = "http://localhost:8090/bayar"
-	if _, err := Load(func(k string) string { return env[k] }); err == nil {
-		t.Error("gerbang pembayaran tanpa rahasia seharusnya ditolak")
-	}
-	delete(env, "TIKET_PAYMENT_URL")
 	env["TIKET_ENV"] = "staging"
 	if _, err := Load(func(k string) string { return env[k] }); err == nil {
 		t.Error("TIKET_ENV tidak dikenal seharusnya ditolak")

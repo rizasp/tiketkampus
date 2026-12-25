@@ -1,17 +1,22 @@
-# TiketKampus di server. Versi image ditulis pasang.sh di versi.yaml,
-# dan rahasia ada di .env.
+# TiketKampus di server. Versi (image) setiap layanan ditulis pasang.sh
+# di versi.yaml, dan rahasia ada di .env. Sebuah layanan hanya menerima
+# rahasia yang ia perlukan.
 name: tiketkampus
 x-app: &app
-  env_file: .env
+  env_file: app.env # setelan TIKET_* saja
   environment: &env
     TIKET_ENV: production
     TIKET_BEHIND_PROXY: "1" # port 8080 hanya terbuka untuk Caddy
     # Peran ini hanya mengubah isi tabel, bukan skema (Subbab 19.5).
     TIKET_DATABASE_URL: >-
       postgres://tiket_app:${APP_DB_PASSWORD:?isi di .env}@db/tiketkampus
-    TIKET_AMQP_URL: amqp://tiket:${AMQP_PASSWORD:?isi di .env}@rabbitmq/
+    TIKET_AMQP_URL: &amqp amqp://tiket:${AMQP_PASSWORD:?isi di .env}@rabbitmq/
     TIKET_REDIS_URL: redis://redis:6379/0
     TIKET_METRICS_ADDR: ":9090" # tidak diteruskan Caddy
+    TIKET_PAYMENT_SERVICE: http://pembayaran:8092
+    TIKET_PAYMENT_TOKEN: ${BAYAR_TOKEN:?isi di .env}
+    TIKET_PARTNER_ADDR: ":8081" # tidak diteruskan Caddy
+    TIKET_PARTNER_TOKEN: ${NOTIF_TOKEN:?isi di .env}
   restart: unless-stopped
   logging: # dihapus sesudah 30 hari, lihat journald.conf
     driver: journald
@@ -31,6 +36,59 @@ services:
     depends_on:
       db: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
+  pembayaran:
+    entrypoint: ["/pembayaran"]
+    environment:
+      BAYAR_ENV: production
+      BAYAR_DATABASE_URL: >-
+        postgres://bayar:${BAYAR_DB_PASSWORD:?isi di .env}@db/bayar
+      BAYAR_AMQP_URL: *amqp
+      BAYAR_GATE_URL: ${BAYAR_GATE_URL:?isi di .env}
+      BAYAR_GATE_SECRET: ${BAYAR_GATE_SECRET:?isi di .env}
+      BAYAR_TOKEN: ${BAYAR_TOKEN}
+      BAYAR_METRICS_ADDR: ":9090"
+    healthcheck:
+      test: ["CMD", "/pembayaran", "sehat"]
+      interval: 2s
+      timeout: 3s
+      start_period: 60s
+    depends_on: &data
+      db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    restart: unless-stopped
+    logging: { driver: journald }
+  notifikasi:
+    entrypoint: ["/notifikasi"]
+    environment:
+      NOTIF_ENV: production
+      NOTIF_DATABASE_URL: >-
+        postgres://notif:${NOTIF_DB_PASSWORD:?isi di .env}@db/notif
+      NOTIF_AMQP_URL: *amqp
+      NOTIF_APP_URL: http://app:8081
+      NOTIF_APP_TOKEN: ${NOTIF_TOKEN}
+      NOTIF_SMTP_ADDR: ${NOTIF_SMTP_ADDR:?isi di .env}
+      NOTIF_SMTP_USER: ${NOTIF_SMTP_USER:-}
+      NOTIF_SMTP_PASSWORD: ${NOTIF_SMTP_PASSWORD:-}
+      NOTIF_MAIL_FROM: ${NOTIF_MAIL_FROM:?isi di .env}
+      NOTIF_VAPID_PUBLIC_KEY: ${NOTIF_VAPID_PUBLIC_KEY:-}
+      NOTIF_VAPID_PRIVATE_KEY: ${NOTIF_VAPID_PRIVATE_KEY:-}
+      NOTIF_VAPID_SUBJECT: ${NOTIF_VAPID_SUBJECT:-}
+      NOTIF_METRICS_ADDR: ":9090"
+    depends_on: *data
+    restart: unless-stopped
+    logging: { driver: journald }
+  siapkan: # peran dan basis data milik layanan; dijalankan pasang.sh
+    image: pgvector/pgvector:pg18
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+      BAYAR_DB_PASSWORD: ${BAYAR_DB_PASSWORD}
+      NOTIF_DB_PASSWORD: ${NOTIF_DB_PASSWORD}
+    command: psql -q -h db -U tiket -d tiketkampus -f /layanan.sql
+    volumes: ["./layanan.sql:/layanan.sql:ro"]
+    restart: "no"
+    profiles: [alat]
+    depends_on:
+      db: { condition: service_healthy }
   migrate: # dijalankan pasang.sh, tidak ikut "up"
     <<: *app
     command: migrate

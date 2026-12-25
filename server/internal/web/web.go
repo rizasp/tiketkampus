@@ -13,7 +13,6 @@ import (
 	"tiketkampus/internal/auth"
 	"tiketkampus/internal/event"
 	"tiketkampus/internal/order"
-	"tiketkampus/internal/payment"
 	"tiketkampus/internal/stock"
 )
 
@@ -31,13 +30,12 @@ type App struct {
 	Push        PushService        // nil = pengingat dimatikan
 	Assistant   *assistant.Service // nil = asisten dimatikan
 	Privacy     PrivacyStore
-	Payments    PaymentStore
-	Payment     payment.Config // URL kosong = pembayaran dimatikan
-	Limiter     *RateLimiter   // nil = tanpa batas laju
-	Guests      *RateLimiter   // per alamat IP, untuk tamu; nil = tanpa
-	CORSOrigins []string       // origin lain yang boleh memanggil API
-	BaseURL     string         // alamat publik untuk canonical
-	FilesOrigin string         // origin poster untuk CSP, atau ""
+	Payment     PaymentPage  // nil = pembayaran dimatikan
+	Limiter     *RateLimiter // nil = tanpa batas laju
+	Guests      *RateLimiter // per alamat IP, untuk tamu; nil = tanpa
+	CORSOrigins []string     // origin lain yang boleh memanggil API
+	BaseURL     string       // alamat publik untuk canonical
+	FilesOrigin string       // origin poster untuk CSP, atau ""
 	// SecurityContact ditulis di security.txt, mis. mailto:...
 	SecurityContact string
 	PrivacyContact  string // email di /privasi
@@ -47,9 +45,10 @@ type App struct {
 	BehindProxy     bool   // alamat klien dibaca dari X-Forwarded-For
 }
 
-// PaymentStore mencatat kabar pembayaran, sekali untuk setiap ID.
-type PaymentStore interface {
-	Pay(ctx context.Context, p order.Payment) (refund bool, err error)
+// PaymentPage meminta alamat halaman bayar kepada layanan pembayaran.
+type PaymentPage interface {
+	Page(ctx context.Context, orderID, amount int, back string) (
+		string, error)
 }
 
 // Handler merakit semua rute dan membungkusnya dengan middleware.
@@ -107,8 +106,6 @@ func (a *App) Handler() http.Handler {
 		a.requireUser(a.apiExtend))
 	mux.HandleFunc("GET /api/v1/order-requests/{id}",
 		a.requireUser(a.apiOrderRequest))
-	// Dari server ke server: tanda tangan, bukan cookie sesi.
-	mux.HandleFunc("POST /api/v1/payments/webhook", a.apiPaymentWebhook)
 
 	// Pengingat acara (Web Push, Subbab 14.6)
 	mux.HandleFunc("GET /api/v1/push/key", a.withPush(a.apiPushKey))

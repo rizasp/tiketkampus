@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math/rand/v2"
 	"testing"
 
@@ -16,10 +17,28 @@ import (
 	"tiketkampus/internal/testenv"
 )
 
-// New membuat basis data kosong bernama acak dengan skema lengkap, lalu
-// menghapusnya setelah test selesai. Setiap test mendapat miliknya
-// sendiri, sehingga semuanya boleh berjalan bersamaan.
-func New(t testing.TB) *pgxpool.Pool {
+// New membuat basis data aplikasi utama dengan skema lengkap. Setiap
+// test mendapat miliknya sendiri, jadi semuanya boleh bersamaan.
+func New(t testing.TB) *pgxpool.Pool { return create(t, template) }
+
+// NewFrom melakukan hal yang sama untuk layanan kecil.
+func NewFrom(t testing.TB, migrations fs.FS) *pgxpool.Pool {
+	t.Helper()
+	pool := create(t, func(context.Context, *pgx.Conn, string) (string,
+		error) {
+		return "template1", nil
+	})
+	_, err := db.MigrateFrom(t.Context(), pool, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pool
+}
+
+// create menyalin satu basis data ke nama acak dan menghapus salinannya
+// setelah test selesai.
+func create(t testing.TB, from func(context.Context, *pgx.Conn, string) (
+	string, error)) *pgxpool.Pool {
 	t.Helper()
 	url := testenv.Start(t, testenv.Postgres)
 	ctx := context.Background()
@@ -39,7 +58,7 @@ func New(t testing.TB) *pgxpool.Pool {
 		}
 		admin.Close(ctx)
 	})
-	tpl, err := template(ctx, admin, url)
+	tpl, err := from(ctx, admin, url)
 	if err != nil {
 		t.Fatal(err)
 	}

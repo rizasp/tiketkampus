@@ -52,7 +52,17 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 // berpasangan. Advisory lock PostgreSQL memastikan hanya satu salinan
 // server yang bermigrasi bila beberapa salinan dinyalakan bersamaan.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
-	dir, _ := fs.Sub(migrations, "migrations")
+	return MigrateFrom(ctx, pool, migrations)
+}
+
+// MigrateFrom memakai folder migrations/ milik layanan lain. Setiap
+// layanan mempunyai basis data dan riwayat skemanya sendiri.
+func MigrateFrom(ctx context.Context, pool *pgxpool.Pool,
+	files fs.FS) ([]string, error) {
+	dir, err := fs.Sub(files, "migrations")
+	if err != nil {
+		return nil, err
+	}
 	sqlDB := stdlib.OpenDBFromPool(pool) // goose memakai database/sql
 	defer sqlDB.Close()                  // pool tidak ikut ditutup
 	locker, err := lock.NewPostgresSessionLocker()

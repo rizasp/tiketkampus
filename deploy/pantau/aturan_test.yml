@@ -81,3 +81,41 @@ tests:
             exp_annotations:
               ringkas: Server tidak menjawab Prometheus selama dua menit
               langkah: docs/pantau.md#servermati
+
+  - name: layanan kecil yang mati tidak dilaporkan sebagai server mati
+    interval: 1m
+    input_series:
+      - { series: 'up{job="app"}', values: 1x20 }
+      - { series: 'up{job="pembayaran"}', values: 1x5 0x15 }
+      - { series: 'up{job="notifikasi"}', values: 1x5 0x15 }
+    alert_rule_test:
+      - { alertname: ServerMati, eval_time: 20m, exp_alerts: [] }
+      - alertname: PembayaranMati
+        eval_time: 10m
+        exp_alerts:
+          - exp_labels: { tingkat: bangunkan, job: pembayaran }
+            exp_annotations:
+              ringkas: Layanan pembayaran tidak menjawab selama dua menit
+              langkah: docs/pantau.md#pembayaranmati
+      - alertname: AntreanMacet
+        eval_time: 15m
+        exp_alerts:
+          - exp_labels: { tingkat: bangunkan, job: notifikasi }
+            exp_annotations:
+              ringkas: Pembeli yang sudah membayar belum menerima e-tiket
+              langkah: docs/pantau.md#antreanmacet
+
+  - name: uang yang belum diputuskan sepuluh menit membangunkan orang
+    interval: 1m
+    input_series:
+      - { series: bayar_undecided_oldest_seconds, values: 0x5 0+60x20 }
+    alert_rule_test:
+      - { alertname: UangMenggantung, eval_time: 15m, exp_alerts: [] }
+      - alertname: UangMenggantung
+        eval_time: 18m
+        exp_alerts:
+          - exp_labels: { tingkat: bangunkan }
+            exp_annotations:
+              ringkas: >-
+                Ada pembayaran yang belum diputuskan sejak 10 menit lalu
+              langkah: docs/pantau.md#uangmenggantung

@@ -58,11 +58,11 @@ const (
 	Grace = 2 * time.Minute
 )
 
-// Payment adalah kabar dari gerbang pembayaran.
+// Payment adalah isi pesan "payment.received" dari layanan pembayaran.
 type Payment struct {
-	ID      string // milik gerbang, sama bila kabarnya diulang
-	OrderID int
-	Amount  int
+	ID      string `json:"payment_id"` // sama bila kabarnya diulang
+	OrderID int    `json:"order_id"`
+	Amount  int    `json:"amount"`
 }
 
 // Request adalah satu tempat di antrean penjualan.

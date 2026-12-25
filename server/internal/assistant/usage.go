@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"tiketkampus/internal/llm"
-	"tiketkampus/internal/privacy"
+	"tiketkampus/internal/observe"
 )
 
 type Limits struct {
@@ -47,7 +47,7 @@ func (s *Service) Begin(ctx context.Context, userID int,
 	}
 	// Disimpan dan dikirim ke penyedia model tanpa email dan nomor yang
 	// tidak sengaja ikut diketik (Subbab 20.7).
-	question = privacy.Mask(question)
+	question = observe.Mask(question)
 	t := &Turn{s: s, question: question}
 	err := pgx.BeginFunc(ctx, s.Store.DB, func(tx pgx.Tx) error {
 		// Satu per satu: dua pertanyaan bersamaan tidak boleh sama-sama

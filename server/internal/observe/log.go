@@ -3,7 +3,19 @@ package observe
 import (
 	"context"
 	"log/slog"
+	"os"
 )
+
+// NewLog membuat logger yang sama untuk semua layanan: JSON di produksi,
+// data pribadi disamarkan, dan nomor trace di setiap baris.
+func NewLog(production bool) *slog.Logger {
+	opts := &slog.HandlerOptions{ReplaceAttr: MaskAttr}
+	var h slog.Handler = slog.NewTextHandler(os.Stdout, opts)
+	if production {
+		h = slog.NewJSONHandler(os.Stdout, opts) // mudah diolah mesin
+	}
+	return slog.New(LogHandler{Handler: h})
+}
 
 // LogHandler menambahkan trace_id ke setiap baris log yang ditulis
 // dengan context (InfoContext, ErrorContext, dan seterusnya).

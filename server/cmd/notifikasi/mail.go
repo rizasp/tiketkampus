@@ -1,4 +1,4 @@
-package eticket
+package main
 
 import (
 	"bytes"

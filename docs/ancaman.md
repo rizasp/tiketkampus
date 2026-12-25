@@ -19,14 +19,15 @@ kepercayaan baru: layanan luar baru, peran baru, atau jenis masukan baru.
 3. Server ke layanan push: alamatnya datang dari pengguna.
 4. Server ke basis data: pertahanan terakhir bila kode kita keliru.
 5. CDN ke server: alamat pengunjung hanya dipercaya dari CDN.
-6. Paket pihak ketiga ke hasil build: berjalan dengan hak kita.
+6. Layanan ke layanan: token, dan basis data yang terpisah.
+7. Paket pihak ketiga ke hasil build: berjalan dengan hak kita.
 
 ## Ancaman (STRIDE)
 
 | No | Jenis | Ancaman | Penanganan | Bukti |
 | -- | ----- | ------- | ---------- | ----- |
 | 1 | S | Menebak kata sandi | batas per akun, IP, perangkat | `TestKnownDevice` |
-| 2 | S | Kabar pembayaran palsu | HMAC, dicatat | `TestPaymentWebhook` |
+| 2 | S | Kabar pembayaran palsu | HMAC, dicatat | `TestWebhook` di `cmd/pembayaran` |
 | 3 | T | Skrip di deskripsi acara | escaping, CSP | `keamanan.spec.ts` |
 | 4 | T | SQL yang tersuntik | parameter, `tiket_app` | `TestAppRole` |
 | 5 | R | "Bukan saya yang masuk" | log keamanan | `TestSecurityLog` |
@@ -43,6 +44,8 @@ kepercayaan baru: layanan luar baru, peran baru, atau jenis masukan baru.
 | 16 | I | Halaman pribadi tersimpan di CDN | tanpa cookie, `public` eksplisit | `TestPublicPagesIgnoreSession` |
 | 17 | S | Alamat IP dikarang lewat header | `trusted_proxies` | `deploy/Caddyfile` |
 | 18 | S | Menebak kata sandi banyak akun | peringatan otomatis | `aturan_test.yml` |
+| 19 | E | Satu layanan diambil alih, lalu membaca data layanan lain | peran basis data sendiri, rahasia sendiri | `serang.mjs` no. 13 |
+| 20 | I | Pintu antarlayanan terbuka ke internet | port sendiri, token | `TestContent`, `serang.mjs` no. 14 |
 
 ## Diterima untuk sementara
 

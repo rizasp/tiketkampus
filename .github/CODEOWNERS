@@ -4,3 +4,4 @@
 /server/internal/auth/         @hmif/server
 /server/internal/db/migrations/ @hmif/server
 /server/internal/web/openapi.yaml @hmif/server @hmif/web
+/server/kontrak/               @hmif/server

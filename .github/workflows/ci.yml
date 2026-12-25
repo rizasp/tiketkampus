@@ -122,12 +122,15 @@ jobs:
       - name: test versi sebelumnya dengan migrasi yang baru
         run: |
           git worktree add ../lama HEAD^
-          cp server/internal/db/migrations/*.sql \
-            ../lama/server/internal/db/migrations/
+          for d in internal/db cmd/pembayaran cmd/notifikasi; do
+            if test -d "../lama/server/$d/migrations"; then
+              cp server/$d/migrations/*.sql "../lama/server/$d/migrations/"
+            fi
+          done
           # TestInventory menolak setiap kolom baru. Itu tugasnya, tetapi
           # bukan pertanyaan job ini.
           cd ../lama/server &&
-            go test -skip '^TestInventory$' ./internal/...
+            go test -skip '^TestInventory$' ./...
 
   e2e:
     runs-on: ubuntu-24.04
@@ -191,7 +194,9 @@ jobs:
       - name: lisensi yang ikut terkirim
         working-directory: server
         run: |
-          go build -o /tmp/kirim/tiketkampus ./cmd/tiketkampus
+          mkdir -p /tmp/kirim
+          go build -o /tmp/kirim/ ./cmd/tiketkampus ./cmd/pembayaran \
+            ./cmd/notifikasi
           go install github.com/anchore/syft/cmd/syft@v1.58.0
           for d in /tmp/kirim ../web-react; do
             syft -q "dir:$d" -o cyclonedx-json > /tmp/sbom.json

@@ -3,25 +3,21 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
-	"time"
-
-	"tiketkampus/internal/order"
-	"tiketkampus/internal/payment"
 )
 
-// fakePayments: hanya pesanan 7 yang ada.
-type fakePayments struct{}
+// fakePayment meniru layanan pembayaran.
+type fakePayment struct{ err error }
 
-func (fakePayments) Pay(_ context.Context, p order.Payment) (bool,
-	error) {
-	if p.OrderID != 7 || p.ID == "" || p.Amount != 50000 {
-		return false, order.ErrOrderNotFound
-	}
-	return false, nil
+func (f fakePayment) Page(_ context.Context, orderID, amount int,
+	back string) (string, error) {
+	return fmt.Sprintf("https://bayar.example/bayar?order=%d&amount=%d"+
+		"&return=%s", orderID, amount, url.QueryEscape(back)), f.err
 }
 
 func TestPayAndExtend(t *testing.T) {
@@ -47,41 +43,30 @@ func TestPayAndExtend(t *testing.T) {
 		if rec.Code == 201 {
 			var page struct{ URL string }
 			json.NewDecoder(rec.Body).Decode(&page)
-			u, _ := url.Parse(page.URL)
-			if u.Host != "bayar.example" ||
-				!(payment.Config{Secret: pw}).ValidPage(u.Query()) {
+			if page.URL != "https://bayar.example/bayar?order=7&amount="+
+				"0&return=https%3A%2F%2Ftiket.kampus.example%2Fapp"+
+				"%2Ftickets" {
 				t.Errorf("halaman bayar = %s", page.URL)
 			}
 		}
 	}
 }
 
-func TestPaymentWebhook(t *testing.T) {
-	h := newTestApp(t)
-	body := `{"type":"payment.succeeded",` +
-		`"data":{"order_id":7,"amount":50000}}`
-	for _, tc := range []struct {
-		name, secret, body string
-		want               int
-	}{
-		{"sah", pw, body, 204},
-		{"rahasia salah", "tebakan", body, 403},
-		{"pesanan tidak ada", pw,
-			strings.Replace(body, "7", "9", 1), 404},
-		{"jenis lain", pw, `{"type":"payment.pending",` +
-			`"data":{"order_id":9,"amount":1}}`, 204},
-		{"bukan JSON", pw, `{`, 400},
-	} {
-		hdr := http.Header{}
-		payment.Config{Secret: tc.secret}.Sign(hdr, "pay_1",
-			[]byte(tc.body), time.Now())
-		rec := do(h, "POST", "/api/v1/payments/webhook", tc.body, nil,
-			"webhook-id: "+hdr.Get("webhook-id"),
-			"webhook-timestamp: "+hdr.Get("webhook-timestamp"),
-			"webhook-signature: "+hdr.Get("webhook-signature"))
-		if rec.Code != tc.want {
-			t.Errorf("%s: %d %s", tc.name, rec.Code, rec.Body)
-		}
+// Layanan pembayaran mati: pengguna diberi tahu, dan bagian lain dari
+// aplikasi tetap melayani.
+func TestPaymentServiceDown(t *testing.T) {
+	h := newTestApp(t, func(a *App) {
+		a.Payment = fakePayment{errors.New("connection refused")}
+	})
+	rina := login(t, h, "rina@mhs.example")
+	rec := do(h, "POST", "/api/v1/orders/7/payment", "", rina)
+	if rec.Code != 503 || rec.Header().Get("Retry-After") != "10" ||
+		strings.Contains(rec.Body.String(), "refused") {
+		t.Errorf("%d %v %s", rec.Code, rec.Header(), rec.Body)
+	}
+	rec = do(h, "GET", "/api/v1/orders/7", "", rina)
+	if rec.Code != 200 {
+		t.Errorf("pesanan ikut tidak dapat dibuka: %d", rec.Code)
 	}
 }
 

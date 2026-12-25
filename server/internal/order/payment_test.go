@@ -32,46 +32,52 @@ func TestPay(t *testing.T) {
 	}
 	pay := func(id string, orderID, amount int) bool {
 		t.Helper()
-		refund, err := repo.Pay(ctx, order.Payment{ID: id,
+		accepted, err := repo.Pay(ctx, order.Payment{ID: id,
 			OrderID: orderID, Amount: amount})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return refund
+		return accepted
 	}
-	if !pay("kurang", o.ID, 1000) {
+	if pay("kurang", o.ID, 1000) {
 		t.Error("jumlah yang salah diterima")
 	}
 	// Sepuluh kabar kembar bersamaan: satu pelunasan, satu event.
 	var wg sync.WaitGroup
-	var refunds atomic.Int64
+	var accepted atomic.Int64
 	for range 10 {
 		wg.Go(func() {
 			if pay("pay_1", o.ID, 500000) {
-				refunds.Add(1)
+				accepted.Add(1)
 			}
 		})
 	}
 	wg.Wait()
 	got, _ := svc.Get(ctx, o.ID, rina)
-	if refunds.Load() != 0 || got.Status != "paid" ||
+	if accepted.Load() != 10 || got.Status != "paid" ||
 		len(got.Tickets) != 2 || got.Deadline != (order.Deadline{}) {
-		t.Errorf("setelah dibayar: %+v, %d refund", got, refunds.Load())
+		t.Errorf("setelah dibayar: %+v, %d diterima", got,
+			accepted.Load())
 	}
 	if n := count(t, pool, `SELECT count(*) FROM outbox
 		WHERE key = 'order.paid'`); n != 1 {
 		t.Errorf("%d event order.paid", n)
 	}
-	if !pay("pay_2", o.ID, 500000) {
+	if pay("pay_2", o.ID, 500000) {
 		t.Error("pembayaran kedua untuk pesanan yang sama diterima")
 	}
 	if err := svc.Cancel(ctx, o.ID, rina); !errors.Is(err,
 		order.ErrNotCancellable) {
 		t.Errorf("batal setelah dibayar: %v", err)
 	}
-	_, err = repo.Pay(ctx, order.Payment{ID: "x", OrderID: 99, Amount: 1})
-	if !errors.Is(err, order.ErrOrderNotFound) {
-		t.Errorf("pesanan tidak ada: %v", err)
+	if pay("x", 99, 1) {
+		t.Error("uang untuk pesanan yang tidak ada diterima")
+	}
+	// Setiap kabar dijawab, juga yang kembar dan yang ditolak. Pengirim
+	// yang tidak mendapat jawaban tidak tahu nasib uangnya.
+	if n := count(t, pool, `SELECT count(*) FROM outbox
+		WHERE key = 'payment.decided'`); n != 13 {
+		t.Errorf("%d jawaban", n)
 	}
 
 	// Pesanan gratis langsung lunas, dan masih dapat dibatalkan.
@@ -145,11 +151,11 @@ func TestExpireAndExtend(t *testing.T) {
 		types[1].Left != 50 {
 		t.Errorf("status %s, sisa %d", got.Status, types[1].Left)
 	}
-	// Uang yang datang terlambat dicatat untuk dikembalikan.
-	refund, err := repo.Pay(ctx, order.Payment{ID: "telat", OrderID: o.ID,
-		Amount: 500000})
-	if !refund || err != nil {
-		t.Errorf("bayar terlambat: %v, %v", refund, err)
+	// Uang yang datang terlambat ditolak, supaya dikembalikan.
+	accepted, err := repo.Pay(ctx, order.Payment{ID: "telat",
+		OrderID: o.ID, Amount: 500000})
+	if accepted || err != nil {
+		t.Errorf("bayar terlambat: %v, %v", accepted, err)
 	}
 }
 

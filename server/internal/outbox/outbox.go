@@ -5,6 +5,7 @@ package outbox
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -64,6 +65,21 @@ func Backlog(ctx context.Context, db *pgxpool.Pool) (n int, oldest float64,
 		now() - min(created_at)), 0) FROM outbox WHERE sent_at IS NULL`).
 		Scan(&n, &oldest)
 	return n, oldest, err
+}
+
+// Watch melaporkan umur pesan tertua kepada Prometheus.
+func Watch(ctx context.Context, db *pgxpool.Pool) {
+	observe.Gauge("tiket_outbox_oldest_seconds",
+		"Umur pesan tertua yang belum sampai ke broker.",
+		func() float64 {
+			ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+			defer cancel()
+			_, oldest, err := Backlog(ctx, db)
+			if err != nil {
+				return math.NaN() // tidak tahu berbeda dengan nol
+			}
+			return oldest
+		})
 }
 
 // Relay menyerahkan paling banyak limit pesan dan mengembalikan

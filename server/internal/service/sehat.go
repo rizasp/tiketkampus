@@ -1,4 +1,4 @@
-package main
+package service
 
 import (
 	"fmt"
@@ -7,9 +7,9 @@ import (
 	"time"
 )
 
-// healthy dipakai pemeriksa kesehatan container. Image-nya tidak berisi
+// Healthy dipakai pemeriksa kesehatan container. Image-nya tidak berisi
 // shell atau curl, jadi program ini bertanya kepada dirinya sendiri.
-func healthy(addr string) error {
+func Healthy(addr string) error {
 	_, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		return err
@@ -20,7 +20,7 @@ func healthy(addr string) error {
 		return err
 	}
 	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
+	if res.StatusCode >= 300 {
 		return fmt.Errorf("healthz menjawab %s", res.Status)
 	}
 	return nil

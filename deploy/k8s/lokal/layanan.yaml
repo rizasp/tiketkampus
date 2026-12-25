@@ -137,7 +137,7 @@ spec:
   selector: { app: mailpit }
   ports: [{ port: 1025 }]
 ---
-# Hanya app, worker, dan migrasi yang boleh masuk ke pendampingnya.
+# Hanya program kita yang boleh masuk ke pendampingnya.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata: { name: aplikasi-ke-pendamping, labels: { tahap: layanan } }
@@ -149,4 +149,5 @@ spec:
     - from:
         - podSelector:
             matchExpressions:
-              - { key: app, operator: In, values: [app, worker, migrasi] }
+              - { key: app, operator: In, values: [app, worker, migrasi,
+                  pembayaran, notifikasi] }

@@ -7,10 +7,15 @@ x-kecil: &kecil
   restart: unless-stopped
   mem_limit: 512m # pemantau tidak boleh menjatuhkan yang dipantau
 services:
-  app:
-    environment: { TIKET_TRACE_URL: "http://jaeger:4318/v1/traces" }
-  worker:
-    environment: { TIKET_TRACE_URL: "http://jaeger:4318/v1/traces" }
+  app: &tiket
+    environment:
+      TIKET_TRACE_URL: &jaeger http://jaeger:4318/v1/traces
+      TIKET_TRACE_RATIO: &bagian ${TRACE_RATIO:-0.05}
+  worker: *tiket
+  pembayaran:
+    environment: { BAYAR_TRACE_URL: *jaeger, BAYAR_TRACE_RATIO: *bagian }
+  notifikasi:
+    environment: { NOTIF_TRACE_URL: *jaeger, NOTIF_TRACE_RATIO: *bagian }
   prometheus:
     <<: *kecil
     image: prom/prometheus:v3.17.0

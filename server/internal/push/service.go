@@ -2,15 +2,11 @@ package push
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"tiketkampus/internal/outbound"
 	"tiketkampus/internal/outbox"
 )
 
@@ -18,21 +14,19 @@ import (
 const Ahead = 24 * time.Hour
 
 type Service struct {
-	db      *pgxpool.Pool
-	cfg     Config
-	baseURL string // alamat publik aplikasi, tanpa / di akhir
-	now     func() time.Time
-	client  *http.Client
+	db  *pgxpool.Pool
+	key string
+	now func() time.Time
 }
 
-func NewService(db *pgxpool.Pool, cfg Config, baseURL string,
+func NewService(db *pgxpool.Pool, publicKey string,
 	now func() time.Time) *Service {
-	return &Service{db: db, cfg: cfg, baseURL: baseURL, now: now,
-		client: outbound.NewClient(10 * time.Second)}
+	return &Service{db: db, key: publicKey, now: now}
 }
 
-// PublicKey dibutuhkan browser saat berlangganan.
-func (s *Service) PublicKey() string { return s.cfg.PublicKey }
+// PublicKey dibutuhkan browser saat berlangganan. Pasangannya hanya
+// dimiliki layanan notifikasi.
+func (s *Service) PublicKey() string { return s.key }
 
 // Subscribe menyimpan langganan milik userID. Browser yang dipakai
 // bergantian selalu menjadi milik pengguna yang terakhir memintanya.
@@ -102,71 +96,14 @@ func (s *Service) Remind(ctx context.Context) (int, error) {
 	return n, err
 }
 
-type reminder struct {
-	EventID  int
-	Title    string
-	Venue    string
-	StartsAt time.Time
-	Sub      Subscription
+// Gone adalah isi pesan "subscription.gone" dari layanan notifikasi.
+type Gone struct {
+	Endpoint string `json:"endpoint"`
 }
 
-// Send mengirim satu pengingat. Bila pesannya diantar dua kali, Topic
-// dan tag membuat pengingat kedua menggantikan yang pertama.
-func (s *Service) Send(ctx context.Context, d Due) error {
-	now := s.now()
-	rows, _ := s.db.Query(ctx, `SELECT e.id, e.title, e.venue,
-		e.starts_at, p.endpoint, p.p256dh, p.auth, p.lang
-		FROM events e, push_subscriptions p
-		WHERE e.id = $1 AND p.endpoint = $2 AND e.starts_at > $3`,
-		d.EventID, d.Endpoint, now)
-	r, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (
-		r reminder, err error) {
-		err = row.Scan(&r.EventID, &r.Title, &r.Venue, &r.StartsAt,
-			&r.Sub.Endpoint, &r.Sub.Keys.P256dh, &r.Sub.Keys.Auth,
-			&r.Sub.Lang)
-		return r, err
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil // langganan dicabut atau acaranya sudah mulai
-	} else if err != nil {
-		return err
-	}
-	err = s.send(ctx, r.Sub, fmt.Sprintf("acara-%d", r.EventID),
-		r.StartsAt.Sub(now), s.message(r))
-	if errors.Is(err, errGone) { // izin dicabut di browser
-		_, err = s.db.Exec(ctx, `DELETE FROM push_subscriptions
-			WHERE endpoint = $1`, d.Endpoint)
-	}
+// Forget menghapus langganan yang izinnya sudah dicabut di browser.
+func Forget(ctx context.Context, db *pgxpool.Pool, g Gone) error {
+	_, err := db.Exec(ctx, `DELETE FROM push_subscriptions
+		WHERE endpoint = $1`, g.Endpoint)
 	return err
-}
-
-var wib = time.FixedZone("WIB", 7*60*60)
-
-// Isi pengingat: acaranya besok atau hari ini, menurut WIB.
-var texts = map[string]struct{ tomorrow, today, clock string }{
-	"id": {"Besok pukul %s WIB di %s.", "Hari ini pukul %s WIB di %s.",
-		"15.04"},
-	"en": {"Tomorrow at %s WIB, %s.", "Today at %s WIB, %s.", "15:04"},
-}
-
-// message memakai format Declarative Web Push; browser yang belum
-// mengenalnya menyerahkan JSON yang sama kepada service worker.
-// Notifikasi tampil di layar terkunci: kode tiket tidak disertakan.
-func (s *Service) message(r reminder) map[string]any {
-	starts, text := r.StartsAt.In(wib), texts[r.Sub.Lang]
-	format := text.tomorrow
-	if starts.YearDay() == s.now().In(wib).YearDay() {
-		format = text.today
-	}
-	return map[string]any{
-		"web_push": 8030,
-		"notification": map[string]any{
-			"title": r.Title,
-			"body": fmt.Sprintf(format, starts.Format(text.clock),
-				r.Venue),
-			"lang":     r.Sub.Lang,
-			"tag":      fmt.Sprintf("acara-%d", r.EventID),
-			"navigate": s.baseURL + "/app/tickets",
-		},
-	}
 }

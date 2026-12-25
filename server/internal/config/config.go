@@ -11,10 +11,7 @@ import (
 	"time"
 
 	"tiketkampus/internal/assistant"
-	"tiketkampus/internal/eticket"
 	"tiketkampus/internal/llm"
-	"tiketkampus/internal/payment"
-	"tiketkampus/internal/push"
 	"tiketkampus/internal/storage"
 )
 
@@ -25,10 +22,12 @@ type Config struct {
 	WebDir          string         // hasil build web-react/ (opsional)
 	DatabaseURL     string         // mis. postgres://user:pass@host/db
 	S3              storage.Config // kosong = fitur poster dimatikan
-	Push            push.Config    // kosong = pengingat dimatikan
-	Payment         payment.Config // kosong = pembayaran dimatikan
+	VAPIDPublicKey  string         // kosong = pengingat dimatikan
+	PaymentURL      string         // layanan pembayaran; kosong = dimatikan
+	PaymentToken    string         // tanda pengenal kita di layanan itu
+	PartnerAddr     string         // untuk layanan lain; kosong = mati
+	PartnerToken    string         // yang harus mereka tunjukkan
 	AMQPURL         string         // hanya dibutuhkan worker
-	Mail            eticket.Mailer // hanya dibutuhkan worker
 	Assistant       Assistant      // URL kosong = asisten dimatikan
 	CORSOrigins     []string       // mis. http://localhost:5173
 	BaseURL         string         // alamat publik, tanpa / di akhir
@@ -118,24 +117,17 @@ func Load(getenv func(string) string) (Config, error) {
 		return c, fmt.Errorf("TIKET_S3_BUCKET diisi tanpa " +
 			"TIKET_S3_ACCESS_KEY dan TIKET_S3_SECRET_KEY")
 	}
-	// Kunci VAPID dibuat sekali dengan: tiketkampus vapid
-	c.Push = push.Config{
-		PublicKey:  getenv("TIKET_VAPID_PUBLIC_KEY"),
-		PrivateKey: getenv("TIKET_VAPID_PRIVATE_KEY"),
-		Subject:    getenv("TIKET_VAPID_SUBJECT"),
-	}
-	if c.Push.PublicKey != "" &&
-		(c.Push.PrivateKey == "" || c.Push.Subject == "") {
-		return c, fmt.Errorf("TIKET_VAPID_PUBLIC_KEY diisi tanpa " +
-			"TIKET_VAPID_PRIVATE_KEY dan TIKET_VAPID_SUBJECT")
-	}
-	c.Payment = payment.Config{
-		URL:    getenv("TIKET_PAYMENT_URL"),
-		Secret: getenv("TIKET_PAYMENT_SECRET"),
-	}
-	if c.Payment.URL != "" && len(c.Payment.Secret) < 24 {
-		return c, fmt.Errorf("TIKET_PAYMENT_URL diisi tanpa " +
-			"TIKET_PAYMENT_SECRET (paling sedikit 24 karakter)")
+	// Pasangan rahasianya ada di layanan notifikasi.
+	c.VAPIDPublicKey = getenv("TIKET_VAPID_PUBLIC_KEY")
+	// Layanan lain (Bab 24). Alamat tanpa token yang layak ditolak.
+	c.PaymentURL = getenv("TIKET_PAYMENT_SERVICE")
+	c.PaymentToken = getenv("TIKET_PAYMENT_TOKEN")
+	c.PartnerAddr = getenv("TIKET_PARTNER_ADDR")
+	c.PartnerToken = getenv("TIKET_PARTNER_TOKEN")
+	if c.PaymentURL != "" && len(c.PaymentToken) < 24 ||
+		c.PartnerAddr != "" && len(c.PartnerToken) < 24 {
+		return c, fmt.Errorf("TIKET_PAYMENT_TOKEN dan " +
+			"TIKET_PARTNER_TOKEN: paling sedikit 24 karakter")
 	}
 	var err error
 	if c.Assistant, err = loadAssistant(getenv); err != nil {
@@ -164,12 +156,6 @@ func Load(getenv func(string) string) (Config, error) {
 		return c, fmt.Errorf("TIKET_TRACE_RATIO: 0 sampai 1, mis. 0.05")
 	}
 	c.AMQPURL = getenv("TIKET_AMQP_URL")
-	c.Mail = eticket.Mailer{
-		Addr:     getenv("TIKET_SMTP_ADDR"),
-		User:     getenv("TIKET_SMTP_USER"),
-		Password: getenv("TIKET_SMTP_PASSWORD"),
-		From:     getenv("TIKET_MAIL_FROM"),
-	}
 	if c.DatabaseURL == "" {
 		return c, fmt.Errorf("TIKET_DATABASE_URL wajib diisi")
 	}
@@ -217,10 +203,8 @@ func Load(getenv func(string) string) (Config, error) {
 
 // CheckWorker memeriksa yang hanya dibutuhkan perintah worker.
 func (c Config) CheckWorker() error {
-	if c.AMQPURL == "" || c.Mail.Addr == "" ||
-		!strings.Contains(c.Mail.From, "@") {
-		return fmt.Errorf("worker membutuhkan TIKET_AMQP_URL, " +
-			"TIKET_SMTP_ADDR, dan TIKET_MAIL_FROM")
+	if c.AMQPURL == "" {
+		return fmt.Errorf("worker membutuhkan TIKET_AMQP_URL")
 	}
 	return nil
 }

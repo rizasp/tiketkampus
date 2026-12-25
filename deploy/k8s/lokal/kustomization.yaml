@@ -5,18 +5,35 @@ namespace: tiket
 resources: [../dasar, layanan.yaml]
 images:
   - { name: tiketkampus, newName: tiketkampus, newTag: lokal }
+  - { name: pembayaran, newName: tiketkampus, newTag: lokal }
+  - { name: notifikasi, newName: tiketkampus, newTag: lokal }
 configMapGenerator:
   - name: setelan
     behavior: merge
     literals:
       - TIKET_BASE_URL=http://localhost:8080
-      - TIKET_SMTP_ADDR=mailpit:1025
 generatorOptions: { labels: { tahap: layanan } } # ada sebelum migrasi
 secretGenerator: # hanya untuk komputer sendiri, seperti server/compose.yaml
   - name: tiket-app
     literals:
       - TIKET_DATABASE_URL=postgres://tiket_app:lokal@db/tiketkampus?pool_max_conns=8
       - TIKET_AMQP_URL=amqp://tiket:lokal@rabbitmq/
+      - TIKET_PAYMENT_TOKEN=token-pembayaran-lokal-saja
+      - TIKET_PARTNER_TOKEN=token-notifikasi-lokal-saja
+  - name: pembayaran
+    literals:
+      - BAYAR_DATABASE_URL=postgres://bayar:lokal@db/bayar?pool_max_conns=4
+      - BAYAR_AMQP_URL=amqp://tiket:lokal@rabbitmq/
+      - BAYAR_GATE_URL=http://localhost:8090
+      - BAYAR_GATE_SECRET=rahasia-gerbang-lokal-saja
+      - BAYAR_TOKEN=token-pembayaran-lokal-saja
+  - name: notifikasi
+    literals:
+      - NOTIF_DATABASE_URL=postgres://notif:lokal@db/notif?pool_max_conns=4
+      - NOTIF_AMQP_URL=amqp://tiket:lokal@rabbitmq/
+      - NOTIF_APP_TOKEN=token-notifikasi-lokal-saja
+      - NOTIF_SMTP_ADDR=mailpit:1025
+      - NOTIF_MAIL_FROM=tiket@kampus.example
   - name: tiket-migrasi
     literals:
       - TIKET_DATABASE_URL=postgres://tiket:lokal@db/tiketkampus
