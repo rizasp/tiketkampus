@@ -3,6 +3,7 @@
 # Setiap layanan mendapat core sendiri, supaya pembuat beban (core 3)
 # tidak merebut CPU server yang sedang diukur.
 x-app: &app
+  image: ${IMAGE:?lihat BACA.md}
   logging: { driver: local }
 services:
   app:

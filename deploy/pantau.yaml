@@ -1,5 +1,6 @@
-# Pemantauan, dijalankan di samping compose.yaml:
-#   docker compose -f compose.yaml -f pantau.yaml up -d
+# Pemantauan, dijalankan di samping compose.yaml. Di .env:
+#   COMPOSE_FILE=compose.yaml:versi.yaml:pantau.yaml
+# lalu: docker compose up -d
 # Semua layar hanya terbuka di loopback server. Bukalah lewat terowongan:
 #   ssh -L 3000:localhost:3000 -L 16686:localhost:16686 pengelola@server
 x-kecil: &kecil

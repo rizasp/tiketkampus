@@ -1,7 +1,7 @@
-# TiketKampus di server. IMAGE diisi pasang.sh, rahasia ada di .env.
+# TiketKampus di server. Versi image ditulis pasang.sh di versi.yaml,
+# dan rahasia ada di .env.
 name: tiketkampus
 x-app: &app
-  image: ${IMAGE:?dijalankan lewat pasang.sh}
   env_file: .env
   environment: &env
     TIKET_ENV: production

@@ -17,23 +17,31 @@ repo=$(cat repositori) # mis. ghcr.io/hmif/tiketkampus
 old=$(tail -n 1 riwayat 2>/dev/null | cut -d ' ' -f 2)
 compose() { docker compose --progress quiet "$@"; }
 
-up() { # tanpa menyentuh basis data dan broker yang sedang berjalan
-    export IMAGE="$repo@$1"
-    compose up -d --wait --wait-timeout 90
+# versi.yaml dibaca Compose bersama compose.yaml (COMPOSE_FILE di .env),
+# jadi "docker compose logs" yang diketik orang mengenal versi yang sama.
+tulis() {
+    cat > versi.yaml <<EOF
+services: # ditulis pasang.sh
+  app: &versi { image: "$repo@$1" }
+  worker: *versi
+  migrate: *versi
+EOF
 }
+# Tanpa menyentuh basis data dan broker yang sedang berjalan.
+up() { compose up -d --wait --wait-timeout 90; }
 
-export IMAGE="$repo@$digest"
-compose pull app
-compose run --rm migrate # gagal di sini: versi lama tetap berjalan
-
-if up "$digest"; then
+docker pull -q "$repo@$digest"
+tulis "$digest"
+# Bila migrasinya gagal, versi lama tetap berjalan.
+if compose run --rm migrate && up; then
     echo "$(date -u +%FT%TZ) $digest" >> riwayat
     echo "terpasang: $digest"
     exit 0
 fi
 compose logs --no-log-prefix --tail 5 app >&2
 if [ -n "$old" ]; then
-    echo "tidak sehat, kembali ke $old" >&2
-    up "$old"
+    echo "gagal, kembali ke $old" >&2
+    tulis "$old"
+    up
 fi
 exit 1

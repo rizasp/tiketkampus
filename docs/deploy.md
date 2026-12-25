@@ -48,6 +48,10 @@ salin `compose.yaml` yang baru sebelum deploy berikutnya.
 Anggota grup `docker` setara dengan root. Kunci itu dibatasi pada satu
 perintah, dan `pasang.sh` hanya menerima digest.
 
+`pasang.sh` mencatat versi yang terpasang di `versi.yaml`. Jangan
+menyuntingnya. Berkas itu membuat `docker compose logs`, `ps`, dan `up`
+memakai versi yang sama dengan deploy terakhir.
+
 ## Di belakang CDN
 
 Isi `CDN_RANGES` di `.env` dengan daftar alamat milik CDN. Caddy lalu
@@ -61,13 +65,14 @@ untuk alamat di luar CDN.
 
 ## Pemantauan
 
-Isi `GRAFANA_PASSWORD` di `.env`, lalu:
+Isi `GRAFANA_PASSWORD` di `.env`, tambahkan `:pantau.yaml` pada
+`COMPOSE_FILE`, lalu:
 
-    docker compose -f compose.yaml -f pantau.yaml up -d
+    docker compose up -d
 
 Kirim satu peringatan percobaan sebelum mempercayainya:
 
-    docker compose -f compose.yaml -f pantau.yaml exec alertmanager \
+    docker compose exec alertmanager \
       amtool alert add Percobaan tingkat=bangunkan \
       --alertmanager.url=http://localhost:9093
 
