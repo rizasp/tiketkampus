@@ -29,6 +29,7 @@ dapat dipakai kode versi sebelumnya (job `skema`).
    `pasang.sh` ke `/srv/tiketkampus`. Isi `.env` dari `env.contoh` dan
    `app.env` dari `app.env.contoh`, lalu `chmod 600` keduanya.
    Pasang `deploy/journald.conf` supaya log dihapus sesudah 30 hari.
+   Jalankan juga `chmod +x pasang.sh`, sebab SSH memanggilnya langsung.
 3. Tulis nama image di `repositori`, mis. `ghcr.io/hmif/tiketkampus`.
 4. Buat kunci SSH khusus: `ssh-keygen -t ed25519 -f kunci -N ''`. Pasang
    kunci publiknya di `~deploy/.ssh/authorized_keys` dengan awalan
