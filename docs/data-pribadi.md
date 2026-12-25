@@ -15,6 +15,7 @@ skema basis data dan dengan berkas ini.
 | Tabel | Data pribadi | Tujuan | Dasar | Disimpan |
 | --- | --- | --- | --- | --- |
 | `assistant_answers` | conversation_id, user_id, question, answer, rating, created_at | menjawab dan memperbaiki asisten | kepentingan sah | 30 hari |
+| `check_ins` | ticket_id, gate, user_id, scanned_at | satu tiket untuk satu orang | kontrak | 30 hari sesudah acara |
 | `consents` | id, user_id, purpose, notice, granted_at, withdrawn_at | bukti persetujuan | kewajiban hukum | 1 tahun sesudah ditarik, atau sampai akun dihapus |
 | `devices` | device_hash, user_id, created_at | melindungi login | kepentingan sah | 180 hari |
 | `erasures` | user_id, erased_at | menghapus lagi sesudah pemulihan | kewajiban hukum | 60 hari |
@@ -38,6 +39,7 @@ skema basis data dan dengan berkas ini.
 | Log aplikasi | alamat IP, nomor akun, nama samaran email | kepentingan sah | 30 hari (`deploy/journald.conf`) |
 | Redis | nomor akun dan alamat IP di kunci batas laju | kepentingan sah | paling lama satu jam |
 | Browser pengguna | keranjang, salinan e-tiket | kontrak | sampai keluar |
+| Ponsel petugas pintu | kode tiket yang masuk atau batal, tanpa nama | kontrak | sampai keluar |
 | Antrean RabbitMQ | alamat push | persetujuan | sampai diantar; antrean `.mati` dikosongkan tiap bulan |
 | Cadangan basis data | semua di atas | kepentingan sah | 35 hari, terenkripsi ([cadangan.md](cadangan.md)) |
 

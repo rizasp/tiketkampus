@@ -128,6 +128,33 @@ export const id = {
     install: "Di iPhone, tambahkan TiketKampus ke layar utama dulu.",
     start: "Ingatkan saya", stop: "Matikan pengingat",
   },
+  gate: {
+    title: "Pintu masuk", open: "Buka pintu masuk",
+    back: "Kembali ke halaman acara", name: "Nama pintu", main: "Utama",
+    camera: "Gambar kamera", start: "Nyalakan kamera",
+    stop: "Matikan kamera", ready: "Arahkan kamera ke kode QR e-tiket.",
+    noCamera: "Kamera tidak dapat dipakai. Izinkan di pengaturan browser, "
+      + "ambil foto kodenya, atau ketik kodenya.",
+    typed: "Kode di bawah QR", check: "Periksa", photo: "Foto kode QR",
+    tally: "Jumlah masuk",
+    inside: (n: number, issued: number) => `${n} dari ${issued} sudah masuk`,
+    waiting: (n: number) => `${n} belum terkirim ke server.`,
+    sent: "Semua sudah terkirim ke server.",
+    updated: (time: string) => `Data terakhir ${time}.`,
+    offline: "Tanpa server. Keaslian e-tiket tetap diperiksa di ponsel "
+      + "ini, tetapi yang masuk lewat pintu lain belum terlihat.",
+    saved: "Halaman ini dapat dibuka tanpa jaringan.",
+    unsaved: "Halaman ini belum tersimpan. Biarkan terbuka sebentar "
+      + "selagi ada jaringan.",
+    unsure: "Belum dicocokkan dengan pintu lain.",
+    first: (gate: string, time: string) => `Dipakai di ${gate}, ${time}.`,
+    verdict: {
+      welcome: "Silakan masuk", used: "Sudah dipakai",
+      revoked: "Dibatalkan", wrong_event: "Tiket acara lain",
+      forged: "Palsu", unknown: "Tidak dikenal",
+      unsigned: "Tanyakan ke server", not_ticket: "Bukan e-tiket",
+    },
+  },
   status: {
     pending: "Menunggu pembayaran", paid: "Lunas",
     cancelled: "Dibatalkan", expired: "Kedaluwarsa",

@@ -67,10 +67,12 @@ func run(ctx context.Context) error {
 		"TIKET_DATABASE_URL":     database,
 		"TIKET_AMQP_URL":         queue,
 		"TIKET_VAPID_PUBLIC_KEY": public,
-		"TIKET_PAYMENT_SERVICE":  "http://127.0.0.1:8192",
-		"TIKET_PAYMENT_TOKEN":    "token-pembayaran-panggung",
-		"TIKET_PARTNER_ADDR":     "127.0.0.1:8181",
-		"TIKET_PARTNER_TOKEN":    "token-notifikasi-panggung",
+		// Kunci contoh; test menandatangani tiketnya sendiri dengannya.
+		"TIKET_PASS_KEY":        "cGFuZ2d1bmctaGFueWEtdW50dWstcGVuZ3VqaWFuLTE=",
+		"TIKET_PAYMENT_SERVICE": "http://127.0.0.1:8192",
+		"TIKET_PAYMENT_TOKEN":   "token-pembayaran-panggung",
+		"TIKET_PARTNER_ADDR":    "127.0.0.1:8181",
+		"TIKET_PARTNER_TOKEN":   "token-notifikasi-panggung",
 
 		"TIKET_S3_ENDPOINT": files, "TIKET_S3_BUCKET": "tes",
 		"TIKET_S3_ACCESS_KEY": "tes",

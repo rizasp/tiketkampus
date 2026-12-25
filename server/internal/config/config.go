@@ -12,6 +12,7 @@ import (
 
 	"tiketkampus/internal/assistant"
 	"tiketkampus/internal/llm"
+	"tiketkampus/internal/pass"
 	"tiketkampus/internal/storage"
 )
 
@@ -23,6 +24,7 @@ type Config struct {
 	DatabaseURL     string         // mis. postgres://user:pass@host/db
 	S3              storage.Config // kosong = fitur poster dimatikan
 	VAPIDPublicKey  string         // kosong = pengingat dimatikan
+	PassKey         *pass.Signer   // nil = e-tiket tanpa tanda tangan
 	PaymentURL      string         // layanan pembayaran; kosong = dimatikan
 	PaymentToken    string         // tanda pengenal kita di layanan itu
 	PartnerAddr     string         // untuk layanan lain; kosong = mati
@@ -120,6 +122,12 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	// Pasangan rahasianya ada di layanan notifikasi.
 	c.VAPIDPublicKey = getenv("TIKET_VAPID_PUBLIC_KEY")
+	if seeds := getenv("TIKET_PASS_KEY"); seeds != "" {
+		var err error
+		if c.PassKey, err = pass.NewSigner(seeds); err != nil {
+			return c, fmt.Errorf("TIKET_PASS_KEY: %w", err)
+		}
+	}
 	// Layanan lain (Bab 24). Alamat tanpa token yang layak ditolak.
 	c.PaymentURL = getenv("TIKET_PAYMENT_SERVICE")
 	c.PaymentToken = getenv("TIKET_PAYMENT_TOKEN")

@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type SubmitEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ApiError, type TicketType } from "../api/client.ts";
-import { eventInfoQuery, eventQuery } from "../api/queries.ts";
+import { ApiError, type Event, type TicketType } from "../api/client.ts";
+import { eventInfoQuery, eventQuery, meQuery } from "../api/queries.ts";
 import { useStock } from "../api/stock.ts";
 import { MAX_PER_ORDER, useCart } from "../cart.ts";
 import { NotFound } from "../components/ErrorPage.tsx";
@@ -44,6 +44,7 @@ function EventDetail({ id }: { id: number }) {
           <p className="meta">
             <When iso={event.starts_at} /><br />{event.venue}
           </p>
+          <GateLink event={event} />
           <Poster event={event} alt={t.event.poster(event.title)} />
           <h2>{t.event.about}</h2>
           <p>{event.description}</p>
@@ -61,6 +62,15 @@ function EventDetail({ id }: { id: number }) {
       </div>
     </>
   );
+}
+
+// Izin kamera melekat pada dokumennya, jadi halaman pintu dibuka sebagai
+// dokumen baru, bukan lewat <Link>.
+function GateLink({ event }: { event: Event }) {
+  const { t } = useI18n();
+  const { data: user } = useQuery(meQuery);
+  if (user?.role !== "admin" && user?.id !== event.organizer_id) return null;
+  return <p><a href={`/app/gate/${event.id}`}>{t.gate.open}</a></p>;
 }
 
 // Tanya-jawab panitia, terbaca tanpa bertanya kepada asisten. Bila

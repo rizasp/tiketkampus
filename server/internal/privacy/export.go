@@ -30,6 +30,11 @@ const exportSQL = `SELECT jsonb_build_object(
 				FROM payments p WHERE p.order_id = o.id)) ORDER BY o.id), '[]')
 		FROM orders o JOIN ticket_types t ON t.id = o.ticket_type_id
 		JOIN events e ON e.id = t.event_id WHERE o.user_id = $1),
+	'check_ins', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+			'ticket', k.code, 'gate', c.gate, 'at', c.scanned_at)
+			ORDER BY c.seq), '[]')
+		FROM check_ins c JOIN tickets k ON k.id = c.ticket_id
+		JOIN orders o ON o.id = k.order_id WHERE o.user_id = $1),
 	'order_requests', (SELECT coalesce(jsonb_agg(jsonb_build_object(
 			'id', id, 'ticket_type_id', ticket_type_id,
 			'quantity', quantity, 'state', state, 'problem', problem,

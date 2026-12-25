@@ -45,6 +45,7 @@ func newTestApp(t *testing.T, change ...func(*App)) http.Handler {
 		Auth:           auth.NewService(users, now),
 		Posters:        fakePosters{},
 		Push:           fakePush{},
+		Gate:           fakeGate{},
 		Limiter:        &RateLimiter{Rate: 1, Burst: 20},
 		CORSOrigins:    []string{"http://localhost:5173"},
 		BaseURL:        "https://tiket.kampus.example",

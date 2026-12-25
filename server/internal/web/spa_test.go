@@ -14,6 +14,7 @@ func TestSPA(t *testing.T) {
 		"index.html":         {Data: []byte("kerangka")},
 		"assets/main-ab1.js": {Data: []byte("kode")},
 		"sw.js":              {Data: []byte("pekerja")},
+		"gate.html":          {Data: []byte("pintu")},
 	})
 	for _, tc := range []struct {
 		path   string
@@ -24,6 +25,7 @@ func TestSPA(t *testing.T) {
 		{"/", 200, "kerangka", "max-age=0"},
 		{"/events/7", 200, "kerangka", "max-age=0"},
 		{"/tickets", 200, "kerangka", "max-age=0"},
+		{"/gate/7", 200, "pintu", "max-age=0"},
 		{"/tidak-ada", 404, "kerangka", "max-age=0"},
 		{"/sw.js", 200, "pekerja", "no-cache"},
 		{"/assets/main-ab1.js", 200, "kode", "immutable"},

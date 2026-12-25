@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: API TiketKampus
-  version: 1.7.0
+  version: 1.8.0
   summary: Pemesanan tiket acara kampus.
   description: |
     API JSON untuk aplikasi web dan seluler TiketKampus.
@@ -42,6 +42,8 @@ tags:
     description: Kabar dari gerbang pembayaran (server ke server)
   - name: asisten
     description: Tanya-jawab acara dengan model bahasa
+  - name: pintu
+    description: Memeriksa e-tiket di pintu masuk
   - name: dasbor
     description: Dasbor penyelenggara (GraphQL)
 
@@ -308,6 +310,64 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PosterUpload' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /api/v1/events/{id}/gate:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      operationId: getGate
+      tags: [pintu]
+      summary: Bekal ponsel petugas untuk memeriksa tanpa jaringan
+      description: >
+        Hanya untuk penyelenggara pemilik acara dan admin. Tidak memuat
+        data pembeli.
+      security:
+        - cookieSession: []
+      responses:
+        '200':
+          description: Keadaan pintu saat ini.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Gate' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /api/v1/events/{id}/check-ins:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    post:
+      operationId: checkIn
+      tags: [pintu]
+      summary: Laporkan e-tiket yang sudah dipindai
+      description: >
+        Boleh dikirim lama sesudah pemindaiannya, dan boleh diulang: id
+        yang sama tidak dicatat dua kali. Tiket yang sudah tercatat lebih
+        dulu dijawab duplicate beserta catatan pertamanya, dan
+        pemindaian yang kedua tetap disimpan.
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckInBatch' }
+      responses:
+        '200':
+          description: Satu jawaban untuk setiap pemindaian, berurutan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckInResults' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -1196,7 +1256,14 @@ components:
           type: array
           description: >
             Kode e-tiket, satu per kursi. Kosong sampai pesanan lunas.
-          items: { type: string, examples: [TK-7Q4ZK2M9XA3B] }
+          items: { type: string, examples: [TK-7Q4ZK2M5XA3B] }
+        passes:
+          type: array
+          description: >
+            Isi QR untuk setiap kode di tickets, dengan urutan yang sama:
+            kode itu, ditandatangani server. Tidak ada bila server belum
+            mempunyai kunci; QR lalu berisi kodenya saja.
+          items: { type: string }
         deadline: { $ref: '#/components/schemas/Deadline' }
     Deadline:
       type: object
@@ -1311,6 +1378,8 @@ components:
             additionalProperties: true } }
         orders: { type: array, items: { type: object,
             additionalProperties: true } }
+        check_ins: { type: array, items: { type: object,
+            additionalProperties: true } }
         order_requests: { type: array, items: { type: object,
             additionalProperties: true } }
         reminders: { type: object, additionalProperties: true }
@@ -1334,6 +1403,77 @@ components:
       properties:
         email: { type: string }
         password: { type: string }
+    Gate:
+      type: object
+      required: [event, public_keys, ticket_types, issued, revoked, entered]
+      properties:
+        event: { $ref: '#/components/schemas/OrderEvent' }
+        public_keys:
+          type: array
+          description: Kunci publik Ed25519 yang masih berlaku.
+          items: { type: string, contentEncoding: base64 }
+        ticket_types:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: integer }
+              name: { type: string }
+        issued:
+          type: integer
+          description: Jumlah tiket lunas saat ini.
+        revoked:
+          type: array
+          description: Kode yang bertanda tangan sah tetapi dibatalkan.
+          items: { type: string }
+        entered:
+          type: array
+          items: { $ref: '#/components/schemas/Entry' }
+    Entry:
+      type: object
+      required: [code, gate, at]
+      properties:
+        code: { type: string }
+        gate: { type: string, description: Nama pintu. }
+        at: { type: string, format: date-time }
+    CheckInBatch:
+      type: object
+      additionalProperties: false
+      required: [gate, check_ins]
+      properties:
+        gate: { type: string, minLength: 1, maxLength: 40 }
+        check_ins:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, ticket, at]
+            properties:
+              id: { type: string, format: uuid }
+              ticket:
+                type: string
+                maxLength: 200
+                description: Isi QR, atau kode yang diketik petugas.
+              at: { type: string, format: date-time }
+    CheckInResults:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, result]
+            properties:
+              id: { type: string, format: uuid }
+              result:
+                type: string
+                enum: [accepted, duplicate, revoked, unknown]
+              code: { type: string }
+              first: { $ref: '#/components/schemas/Entry' }
     PosterUpload:
       type: object
       required: [key, method, url, headers, expires_at]

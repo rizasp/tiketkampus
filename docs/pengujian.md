@@ -6,7 +6,8 @@
 | Integrasi | SQL, kunci baris, broker, S3 | berkas yang memakai `testenv` | `go test ./...` |
 | Kontrak | setiap janji `openapi.yaml` pernah diuji | `internal/web/*_test.go` | `go test ./internal/web` |
 | Komponen | layar, fokus, pesan kesalahan | `web-react/test/` | `npm test` |
-| End-to-end | kriteria penerimaan pemesanan, tiga browser | `e2e/*.spec.ts` | `npm test` di `e2e/` |
+| WebAssembly | aturan pintu sebagai `.wasm` | `internal/pass`, `internal/scan` | lihat job `server` di `ci.yml` |
+| End-to-end | pemesanan dan pintu masuk, tiga browser | `e2e/*.spec.ts` | `npm test` di `e2e/` |
 
 ## Aturan
 
@@ -26,4 +27,6 @@
 - Kinerja di bawah beban: diukur dengan `uji-beban/`, lihat
   [kinerja.md](kinerja.md).
 - Gerbang pembayaran sungguhan.
+- Kamera ponsel sungguhan, terutama di tempat gelap: gladi resik di
+  [pintu.md](pintu.md).
 - Pembaca layar dan Safari di iPhone sungguhan: diperiksa dengan tangan.

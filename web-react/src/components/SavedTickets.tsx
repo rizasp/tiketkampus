@@ -41,7 +41,7 @@ export function SavedTickets({ query }: SavedTicketsProps) {
             <When iso={order.event.starts_at} /><br />{order.event.venue}
           </p>
           <p>{t.tickets.count(order.quantity, order.ticket_type)}</p>
-          <TicketCodes codes={order.tickets} />
+          <TicketCodes codes={order.tickets} passes={order.passes} />
         </article>
       ))}
       <button className="secondary" onClick={() => query.refetch()}>

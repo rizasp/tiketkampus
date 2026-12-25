@@ -38,6 +38,9 @@ func spa(dist fs.FS) http.Handler {
 		}
 		w.Header().Set("Cache-Control",
 			"public, max-age=31536000, immutable")
+		if strings.HasPrefix(name, "assets/worker-") {
+			gateWorker(w.Header())
+		}
 		serveCompressed(w, r, dist, name)
 	})
 	mux.Handle("GET /posters/", files)
@@ -55,9 +58,9 @@ func spa(dist fs.FS) http.Handler {
 	mux.HandleFunc("GET /manifest.webmanifest", pwa)
 	mux.HandleFunc("GET /icons/", pwa)
 
-	shell := func(status int) http.HandlerFunc {
+	shell := func(name string, status int) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			page, err := fs.ReadFile(dist, "index.html")
+			page, err := fs.ReadFile(dist, name)
 			if err != nil {
 				http.Error(w, "Jalankan npm run build di web-react",
 					http.StatusServiceUnavailable)
@@ -69,10 +72,15 @@ func spa(dist fs.FS) http.Handler {
 			w.Write(page)
 		}
 	}
+	mux.HandleFunc("GET /gate/{id}", func(w http.ResponseWriter,
+		r *http.Request) {
+		gatePage(w.Header())
+		shell("gate.html", http.StatusOK)(w, r)
+	})
 	for _, route := range spaRoutes {
-		mux.HandleFunc("GET "+route, shell(http.StatusOK))
+		mux.HandleFunc("GET "+route, shell("index.html", http.StatusOK))
 	}
-	mux.HandleFunc("GET /", shell(http.StatusNotFound))
+	mux.HandleFunc("GET /", shell("index.html", http.StatusNotFound))
 	return mux
 }
 

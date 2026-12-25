@@ -27,6 +27,13 @@ var Rules = []Rule{
 			`DELETE FROM tickets WHERE order_id IN ` + past,
 			`UPDATE orders SET user_id = NULL, idempotency_key = NULL,
 				request_hash = NULL WHERE id IN ` + past}},
+	{"Catatan masuk acara: tiket, pintu, dan waktunya",
+		"30 hari sesudah acara", []string{
+			`DELETE FROM check_ins c USING tickets k, orders o,
+				ticket_types t, events e
+				WHERE k.id = c.ticket_id AND o.id = k.order_id
+				AND t.id = o.ticket_type_id AND e.id = t.event_id
+				AND e.starts_at < now() - interval '30 days'`}},
 	{"Tempat di antrean penjualan", "30 hari", []string{
 		`DELETE FROM order_requests WHERE state <> 'queued'
 			AND created_at < now() - interval '30 days'`}},

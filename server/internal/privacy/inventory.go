@@ -57,6 +57,11 @@ var Inventory = map[string]Table{
 		Personal: []string{"code"}, Other: []string{"id", "order_id"},
 		Purpose: "masuk acara", Basis: contract,
 		Keep: "1 tahun sesudah acara", Export: "orders"},
+	"check_ins": {
+		Personal: []string{"ticket_id", "gate", "user_id", "scanned_at"},
+		Other:    []string{"id", "seq"},
+		Purpose:  "satu tiket untuk satu orang", Basis: contract,
+		Keep: "30 hari sesudah acara", Export: "check_ins"},
 	"order_requests": {
 		Personal: []string{"id", "user_id", "ticket_type_id", "quantity",
 			"idempotency_key", "state", "problem", "order_id",

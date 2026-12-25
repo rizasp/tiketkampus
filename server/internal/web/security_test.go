@@ -3,8 +3,10 @@ package web
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +40,37 @@ func TestSecureHeaders(t *testing.T) {
 	rec := do(newTestApp(t), "GET", "/", "", nil)
 	if v := rec.Header().Get("Strict-Transport-Security"); v != "" {
 		t.Errorf("HSTS tanpa HTTPS: %q", v)
+	}
+}
+
+// TestGateHeaders: kelonggaran untuk halaman pintu dan pekerjanya tidak
+// bocor ke tempat lain, dan tidak lebih dari yang diperlukan.
+func TestGateHeaders(t *testing.T) {
+	h := newTestApp(t, func(a *App) {
+		a.WebDir = t.TempDir()
+		err := os.Mkdir(a.WebDir+"/assets", 0o700)
+		for _, name := range []string{"worker-1.js", "gate-1.js"} {
+			err = errors.Join(err, os.WriteFile(a.WebDir+"/assets/"+name,
+				nil, 0o600))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+	const page, worker = "halaman", "pekerja"
+	for path, who := range map[string]string{"/app/gate/1": page,
+		"/app/assets/worker-1.js": worker, "/app/assets/gate-1.js": "",
+		"/app/": "", "/app/events/1": "", "/app/gate/": "",
+		"/api/v1/events/1/gate": ""} {
+		header := do(h, "GET", path, "", nil).Header()
+		csp := header.Get("Content-Security-Policy")
+		camera := header.Get("Permissions-Policy")
+		if strings.Contains(csp, "'wasm-unsafe-eval'") != (who == worker) ||
+			strings.Contains(csp, "trusted-types sw gate;") != (who == page) ||
+			strings.Contains(camera, "camera=(self)") != (who == page) ||
+			strings.Contains(csp, "'unsafe-") {
+			t.Errorf("%s: %s, %s", path, csp, camera)
+		}
 	}
 }
 

@@ -156,6 +156,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/{id}/gate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Bekal ponsel petugas untuk memeriksa tanpa jaringan
+         * @description Hanya untuk penyelenggara pemilik acara dan admin. Tidak memuat data pembeli.
+         */
+        get: operations["getGate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{id}/check-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Laporkan e-tiket yang sudah dipindai
+         * @description Boleh dikirim lama sesudah pemindaiannya, dan boleh diulang: id yang sama tidak dicatat dua kali. Tiket yang sudah tercatat lebih dulu dijawab duplicate beserta catatan pertamanya, dan pemindaian yang kedua tetap disimpan.
+         */
+        post: operations["checkIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -698,6 +742,8 @@ export interface components {
             created_at: string;
             /** @description Kode e-tiket, satu per kursi. Kosong sampai pesanan lunas. */
             tickets: string[];
+            /** @description Isi QR untuk setiap kode di tickets, dengan urutan yang sama: kode itu, ditandatangani server. Tidak ada bila server belum mempunyai kunci; QR lalu berisi kodenya saja. */
+            passes?: string[];
             deadline?: components["schemas"]["Deadline"];
         };
         /** @description Batas pembayaran; hanya ada selama status pending. Hitung mundur dari expires_in, karena jam perangkat belum tentu benar. */
@@ -787,6 +833,9 @@ export interface components {
             orders: {
                 [key: string]: unknown;
             }[];
+            check_ins?: {
+                [key: string]: unknown;
+            }[];
             order_requests: {
                 [key: string]: unknown;
             }[];
@@ -812,6 +861,48 @@ export interface components {
         Credentials: {
             email: string;
             password: string;
+        };
+        Gate: {
+            event: components["schemas"]["OrderEvent"];
+            /** @description Kunci publik Ed25519 yang masih berlaku. */
+            public_keys: string[];
+            ticket_types: {
+                id: number;
+                name: string;
+            }[];
+            /** @description Jumlah tiket lunas saat ini. */
+            issued: number;
+            /** @description Kode yang bertanda tangan sah tetapi dibatalkan. */
+            revoked: string[];
+            entered: components["schemas"]["Entry"][];
+        };
+        Entry: {
+            code: string;
+            /** @description Nama pintu. */
+            gate: string;
+            /** Format: date-time */
+            at: string;
+        };
+        CheckInBatch: {
+            gate: string;
+            check_ins: {
+                /** Format: uuid */
+                id: string;
+                /** @description Isi QR, atau kode yang diketik petugas. */
+                ticket: string;
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
+        CheckInResults: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                result: "accepted" | "duplicate" | "revoked" | "unknown";
+                code?: string;
+                first?: components["schemas"]["Entry"];
+            }[];
         };
         PosterUpload: {
             /** @example events/1/poster-ab12.png */
@@ -1334,6 +1425,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PosterUpload"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Validation"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getGate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Keadaan pintu saat ini. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gate"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    checkIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckInBatch"];
+            };
+        };
+        responses: {
+            /** @description Satu jawaban untuk setiap pemindaian, berurutan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInResults"];
                 };
             };
             400: components["responses"]["BadRequest"];

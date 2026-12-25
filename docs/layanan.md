@@ -5,7 +5,7 @@
 | Program | `cmd/tiketkampus` (server dan worker) | `cmd/pembayaran` | `cmd/notifikasi` |
 | Setelan | `TIKET_*` | `BAYAR_*` | `NOTIF_*` |
 | Basis data | `tiketkampus` | `bayar` | `notif` |
-| Rahasia miliknya sendiri | S3, LLM | rahasia gerbang pembayaran | SMTP, kunci VAPID |
+| Rahasia miliknya sendiri | S3, LLM, kunci e-tiket | rahasia gerbang pembayaran | SMTP, kunci VAPID |
 | Dari internet | semuanya, kecuali satu alamat | `POST /api/v1/payments/webhook` | tidak ada |
 | Memutuskan | pesanan, kursi, tiket, menerima atau menolak uang | kapan uang diminta dan dikembalikan | tidak ada |
 

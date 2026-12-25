@@ -27,6 +27,8 @@ const rina = { id: 4, name: "Rina", email: "rina@mhs.example",
 // Diubah tes untuk memilih keadaan server, atau dibaca sesudahnya.
 export const state = {
   signedIn: false,
+  staff: false,
+  publicKey: "",
   offline: false,
   soldOut: new Set<number>(),
   orders: [] as { key: string | null; body: string }[],
@@ -42,6 +44,8 @@ export const state = {
   forgotten: false,
   newsletter: false,
   erased: false,
+  entered: [] as Schemas["Entry"][],
+  sent: [] as Schemas["CheckInBatch"][],
 };
 
 // Aliran asisten. Potongannya sengaja tidak jatuh di batas peristiwa.
@@ -100,7 +104,8 @@ async function server(input: RequestInfo | URL): Promise<Response> {
     case "GET /api/v1/events/1/ticket-types":
       return reply("listTicketTypes", 200, { items: types });
     case "GET /api/v1/users/me":
-      return state.signedIn ? reply("getMe", 200, rina)
+      return state.signedIn ? reply("getMe", 200, state.staff
+        ? { ...rina, id: 1, role: "organizer" } : rina)
         : problem(401, "unauthenticated");
     case "PATCH /api/v1/users/me":
       return reply("renameMe", 200,
@@ -127,6 +132,18 @@ async function server(input: RequestInfo | URL): Promise<Response> {
     case "GET /api/v1/events/1/info":
       return reply("getEventInfo", 200, { items: [
         { question: "Di mana parkirnya?", answer: "Gerbang Selatan." }] });
+    case "GET /api/v1/events/1/gate":
+      return reply("getGate", 200, { event, issued: 2, revoked: [],
+        public_keys: [state.publicKey], entered: state.entered,
+        ticket_types: [{ id: 1, name: "Umum" }] });
+    case "POST /api/v1/events/1/check-ins": {
+      const batch: Schemas["CheckInBatch"] = await request.json();
+      state.sent.push(batch);
+      return reply("checkIn", 200, { items: batch.check_ins.map(
+        ({ id }) => state.entered[0]
+          ? { id, result: "duplicate" as const, first: state.entered[0] }
+          : { id, result: "accepted" as const }) });
+    }
     case "POST /api/v1/assistant/messages":
       state.questions.push(await request.json());
       return state.quota ? sse(state.reply, request.signal)
@@ -188,7 +205,8 @@ export function open(path: string) {
 }
 
 beforeEach(() => {
-  Object.assign(state, { signedIn: false, offline: false,
+  Object.assign(state, { signedIn: false, staff: false, offline: false,
+    entered: [], sent: [],
     soldOut: new Set(), orders: [], status: "paid", expiresIn: 1800,
     queue: 0, extended: 0,
     questions: [], reply: [], hang: false, quota: true, rating: 0,

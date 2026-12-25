@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "api:types": "npx openapi-typescript@7.13.0 ../server/internal/web/openapi.yaml -o src/api/schema.d.ts",
+    "wasm": "sh wasm.sh",
     "typecheck": "tsc && tsc -p sw",
     "lint": "oxlint",
     "test": "vitest run",

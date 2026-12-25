@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useCart } from "../cart.ts";
+import { forgetGates } from "../gate/store.ts";
 import { stopReminders } from "../reminders.ts";
 import { forgetTickets, loadTickets } from "../savedTickets.ts";
 import * as api from "./client.ts";
@@ -138,7 +139,8 @@ export function useErase() {
   return useMutation({
     mutationFn: async (password: string) => {
       const receipt = await api.eraseMyAccount(password);
-      await Promise.allSettled([forgetTickets(), stopReminders()]);
+      await Promise.allSettled([forgetTickets(), forgetGates(),
+        stopReminders()]);
       client.removeQueries({ queryKey: savedTicketsQuery.queryKey });
       return receipt;
     },
@@ -155,7 +157,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: async () => {
       // Lebih dulu: harus terjadi walaupun server tidak menjawab.
-      await forgetTickets();
+      await Promise.all([forgetTickets(), forgetGates()]);
       client.removeQueries({ queryKey: savedTicketsQuery.queryKey });
       await stopReminders().catch(console.error);
       return api.logout();

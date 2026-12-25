@@ -3,6 +3,8 @@ package order
 import (
 	"context"
 	"time"
+
+	"tiketkampus/internal/pass"
 )
 
 // MaxPerOrder adalah jumlah tiket maksimum dalam satu pesanan.
@@ -16,6 +18,8 @@ const MaxPerPerson = 4
 type Service struct {
 	repo Repository
 	now  func() time.Time
+	// Pass menandatangani e-tiket; nil = QR berisi kodenya saja.
+	Pass *pass.Signer
 }
 
 func NewService(repo Repository, now func() time.Time) *Service {
@@ -36,7 +40,17 @@ func (s *Service) Place(ctx context.Context, userID int, in PlaceInput,
 	if err := validate(in); err != nil {
 		return Order{}, err
 	}
-	return s.repo.Place(ctx, userID, in, key, s.now())
+	return s.signed(s.repo.Place(ctx, userID, in, key, s.now()))
+}
+
+// signed melengkapi pesanan lunas dengan e-tiket bertanda tangan. Tanda
+// tangannya tidak disimpan: isi yang sama selalu menghasilkan tanda
+// tangan yang sama.
+func (s *Service) signed(o Order, err error) (Order, error) {
+	if err == nil && s.Pass != nil && o.Status == "paid" {
+		o.Passes = s.Pass.SignAll(o.Event.ID, o.TicketTypeID, o.Tickets)
+	}
+	return o, err
 }
 
 // Enqueue menerima pesanan untuk dikerjakan nanti. Yang dapat
@@ -96,6 +110,9 @@ func (s *Service) ByUser(ctx context.Context, userID, before,
 	limit int) ([]Order, int, error) {
 	limit = min(max(limit, 1), MaxLimit)
 	orders, err := s.repo.ByUser(ctx, userID, before, limit+1)
+	for i, o := range orders {
+		orders[i], _ = s.signed(o, nil)
+	}
 	if err != nil || len(orders) <= limit {
 		return orders, 0, err
 	}
@@ -104,7 +121,7 @@ func (s *Service) ByUser(ctx context.Context, userID, before,
 
 func (s *Service) Get(ctx context.Context, orderID, userID int) (Order,
 	error) {
-	return s.repo.Get(ctx, orderID, userID)
+	return s.signed(s.repo.Get(ctx, orderID, userID))
 }
 
 func (s *Service) Cancel(ctx context.Context, orderID, userID int) error {

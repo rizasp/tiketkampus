@@ -1,14 +1,21 @@
 import { encode } from "uqr";
 import { useI18n } from "../i18n/index.ts";
 
-export function TicketCodes({ codes }: { codes: readonly string[] }) {
+interface TicketCodesProps {
+  codes: readonly string[];
+  passes?: readonly string[]; // isi QR bertanda tangan (Bab 26)
+}
+
+export function TicketCodes({ codes, passes }: TicketCodesProps) {
   const { t } = useI18n();
   return (
     <>
       <h3>{t.tickets.codes}</h3>
       <ul className="codes">
-        {codes.map((code) => (
-          <li key={code}><QrCode text={code} /><code>{code}</code></li>
+        {codes.map((code, i) => (
+          <li key={code}>
+            <QrCode text={passes?.[i] || code} /><code>{code}</code>
+          </li>
         ))}
       </ul>
     </>

@@ -4,3 +4,7 @@ useDefault = true
 [[allowlists]]
 description = "Kunci contoh yang diterbitkan di RFC 8291 lampiran A"
 regexes = ["BTBZMqHH6r4Tts7J_aSIgg"]
+
+[[allowlists]]
+description = "Kunci e-tiket untuk komputer sendiri, tertulis jelas di dalamnya"
+regexes = ["a3VuY2ktZS10aWtldC1kaS1rb21wdXRlci1zZW5kaXI="]

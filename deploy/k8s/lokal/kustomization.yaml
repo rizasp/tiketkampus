@@ -20,6 +20,7 @@ secretGenerator: # hanya untuk komputer sendiri, seperti server/compose.yaml
       - TIKET_AMQP_URL=amqp://tiket:lokal@rabbitmq/
       - TIKET_PAYMENT_TOKEN=token-pembayaran-lokal-saja
       - TIKET_PARTNER_TOKEN=token-notifikasi-lokal-saja
+      - TIKET_PASS_KEY=a3VuY2ktZS10aWtldC1kaS1rb21wdXRlci1zZW5kaXI=
   - name: pembayaran
     literals:
       - BAYAR_DATABASE_URL=postgres://bayar:lokal@db/bayar?pool_max_conns=4

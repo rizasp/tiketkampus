@@ -14,6 +14,7 @@ services:
       TIKET_PAYMENT_TOKEN: &bayar token-pembayaran-dev-saja
       TIKET_PARTNER_ADDR: ":8081"
       TIKET_PARTNER_TOKEN: &notif token-notifikasi-dev-saja
+      TIKET_PASS_KEY: a3VuY2ktZS10aWtldC1kaS1rb21wdXRlci1zZW5kaXI=
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

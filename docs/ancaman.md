@@ -19,8 +19,9 @@ kepercayaan baru: layanan luar baru, peran baru, atau jenis masukan baru.
 3. Server ke layanan push: alamatnya datang dari pengguna.
 4. Server ke basis data: pertahanan terakhir bila kode kita keliru.
 5. CDN ke server: alamat pengunjung hanya dipercaya dari CDN.
-6. Layanan ke layanan: token, dan basis data yang terpisah.
-7. Paket pihak ketiga ke hasil build: berjalan dengan hak kita.
+6. Ponsel petugas ke server: keputusannya diperiksa ulang.
+7. Layanan ke layanan: token, dan basis data yang terpisah.
+8. Paket pihak ketiga ke hasil build: berjalan dengan hak kita.
 
 ## Ancaman (STRIDE)
 
@@ -46,6 +47,9 @@ kepercayaan baru: layanan luar baru, peran baru, atau jenis masukan baru.
 | 18 | S | Menebak kata sandi banyak akun | peringatan otomatis | `aturan_test.yml` |
 | 19 | E | Satu layanan diambil alih, lalu membaca data layanan lain | peran basis data sendiri, rahasia sendiri | `serang.mjs` no. 13 |
 | 20 | I | Pintu antarlayanan terbuka ke internet | port sendiri, token | `TestContent`, `serang.mjs` no. 14 |
+| 21 | S | E-tiket buatan sendiri | Ed25519; ponsel hanya memegang kunci publik | `TestCheck`, `TestEveryCharacter` |
+| 22 | S | Satu e-tiket untuk dua orang | dicatat per pintu, dicocokkan di server | `TestTwoDoors` |
+| 23 | T | Petugas mengubah programnya | server menjalankan aturan yang sama lagi | `TestRecord` |
 
 ## Diterima untuk sementara
 
@@ -55,5 +59,7 @@ kepercayaan baru: layanan luar baru, peran baru, atau jenis masukan baru.
   masuk sampai satu jam.
 - Belum ada autentikasi dua faktor untuk panitia dan admin.
 - Belum ada tombol "keluar dari semua perangkat".
+- Salinan e-tiket yang dipakai bersamaan di dua pintu tanpa sinyal
+  sama-sama diterima. Ketahuannya sesudah salah satunya terhubung.
 - Yang menguasai server juga menguasai kunci tempat cadangan, dan dapat
   menghapusnya. Nyalakan *object lock* bila penyedianya punya.

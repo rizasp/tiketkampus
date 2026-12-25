@@ -44,6 +44,7 @@ sampai 3. Sisa adalah K x D sesudah penanganan.
 | 4 | Data yang sudah dihapus kembali dari cadangan | 2 | 2 | `erasures`, `hapuslagi` | 1 |
 | 5 | Email pembeli tertulis di log | 3 | 2 | `MaskAttr` | 1 |
 | 6 | Anak membeli tanpa izin wali | 2 | 2 | hanya kalimat di `/privasi` | 4 |
+| 7 | Jam kedatangan seseorang di acara diketahui orang lain | 1 | 2 | ponsel petugas hanya memuat kode, 30 hari | 1 |
 
 ## Diterima untuk sementara
 

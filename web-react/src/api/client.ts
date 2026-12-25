@@ -219,6 +219,16 @@ export type AssistantEvent =
   | { name: "results"; data: AssistantResult[] }
   | { name: "error"; data: string };
 
+export type CheckInResult = Schemas["CheckInResults"]["items"][number];
+
+export const getGate = (id: number) =>
+  unwrap(api.GET("/api/v1/events/{id}/gate", {
+    params: { path: { id } } }));
+
+export const checkIn = (id: number, body: Schemas["CheckInBatch"]) =>
+  unwrap(api.POST("/api/v1/events/{id}/check-ins", {
+    params: { path: { id } }, body })).then((list) => list.items);
+
 export async function* askAssistant(
   question: string, conversation_id: string | undefined,
   signal: AbortSignal,

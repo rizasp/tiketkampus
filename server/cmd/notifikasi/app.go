@@ -36,6 +36,7 @@ type ticket struct {
 	Name     string    `json:"name"` // pemesan
 	Email    string    `json:"email"`
 	Codes    []string  `json:"codes"`
+	Passes   []string  `json:"passes"` // isi QR; boleh tidak ada
 	URL      string    `json:"url"`
 }
 

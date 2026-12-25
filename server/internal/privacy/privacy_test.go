@@ -56,6 +56,8 @@ func live(t *testing.T, pool *pgxpool.Pool) {
 			(4, 3, 1, 75000, 'pending', 'jejak-kunci-2', 'jejak');
 		UPDATE ticket_types SET sold = 3 WHERE id = 3;
 		INSERT INTO tickets (order_id, code) VALUES (1, 'TK-A'), (1, 'TK-B');
+		INSERT INTO check_ins (id, ticket_id, gate, user_id, scanned_at)
+			VALUES (gen_random_uuid(), 1, 'Utara', 1, now());
 		INSERT INTO payments (id, order_id, amount, status)
 			VALUES ('bayar-1', 1, 150000, 'accepted');
 		INSERT INTO sessions (token_hash, user_id, expires_at)
@@ -266,7 +268,7 @@ func TestExpire(t *testing.T) {
 	if _, err := s.Expire(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	for _, table := range []string{"tickets", "sessions", "devices",
+	for _, table := range []string{"tickets", "check_ins", "sessions", "devices",
 		"reminders", "assistant_answers", "order_requests", "consents",
 		"sent_emails", "erasures"} {
 		if n := get[int](t, s.DB, `SELECT count(*) FROM `+table); n != 0 {

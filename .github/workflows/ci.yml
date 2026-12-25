@@ -44,6 +44,11 @@ jobs:
             github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 \
             run ./...
       - run: go test -race ./...
+      - name: aturan pintu, sekali lagi sebagai WebAssembly
+        run: |
+          env -i PATH="$PATH" HOME="$HOME" GOOS=js GOARCH=wasm \
+            go test -exec "$(go env GOROOT)/lib/wasm/go_js_wasm_exec" \
+            ./internal/pass ./internal/scan
 
   web:
     runs-on: ubuntu-24.04
@@ -59,7 +64,10 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: "*/package-lock.json"
+      - *go
       - run: npm ci --ignore-scripts
+      - name: program pintu, dari kode Go yang sama dengan server
+        run: npm run wasm --if-present
       - name: tipe masih sama dengan kontrak
         run: npm run api:types && git diff --exit-code .
       - run: npm run lint --if-present
@@ -141,7 +149,7 @@ jobs:
       - *checkout
       - *go
       - *node
-      - run: npm ci --ignore-scripts && npm run build
+      - run: npm ci --ignore-scripts && npm run wasm && npm run build
         working-directory: web-react
       - run: npm ci --ignore-scripts
         working-directory: e2e
@@ -197,6 +205,8 @@ jobs:
           mkdir -p /tmp/kirim
           go build -o /tmp/kirim/ ./cmd/tiketkampus ./cmd/pembayaran \
             ./cmd/notifikasi
+          # syft belum mengenali .wasm, jadi isinya dibangun untuk Linux.
+          go test -c -o /tmp/kirim/pintu ./internal/scan
           go install github.com/anchore/syft/cmd/syft@v1.58.0
           for d in /tmp/kirim ../web-react; do
             syft -q "dir:$d" -o cyclonedx-json > /tmp/sbom.json

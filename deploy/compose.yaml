@@ -17,6 +17,7 @@ x-app: &app
     TIKET_PAYMENT_TOKEN: ${BAYAR_TOKEN:?isi di .env}
     TIKET_PARTNER_ADDR: ":8081" # tidak diteruskan Caddy
     TIKET_PARTNER_TOKEN: ${NOTIF_TOKEN:?isi di .env}
+    TIKET_PASS_KEY: ${PASS_KEY:-} # penanda tangan e-tiket (docs/pintu.md)
   restart: unless-stopped
   logging: # dihapus sesudah 30 hari, lihat journald.conf
     driver: journald

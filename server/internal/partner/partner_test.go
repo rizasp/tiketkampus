@@ -1,6 +1,7 @@
 package partner
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"tiketkampus/internal/db"
 	"tiketkampus/internal/db/dbtest"
 	"tiketkampus/internal/order"
+	"tiketkampus/internal/pass"
 	"tiketkampus/internal/privacy"
 	"tiketkampus/internal/push"
 	"tiketkampus/kontrak"
@@ -64,7 +66,12 @@ func TestContent(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h := Handler(pool, token, "https://tk.example",
+	key, err := pass.NewSigner(base64.StdEncoding.EncodeToString(
+		make([]byte, 32)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := Handler(pool, token, "https://tk.example", key,
 		slog.New(slog.DiscardHandler))
 	get := func(path, token string, out any) int {
 		t.Helper()
@@ -84,6 +91,11 @@ func TestContent(t *testing.T) {
 		e.Email != "rina@mhs.example" ||
 		e.URL != "https://tk.example/app/tickets" {
 		t.Errorf("e-tiket = %+v", e)
+	}
+	signed, err := pass.Open(e.Passes[1], key.Public())
+	if err != nil || signed != (pass.Ticket{EventID: 2, TypeID: 3,
+		Code: "TK-BBBBBBBBBBBB"}) {
+		t.Errorf("isi QR = %+v, %v", signed, err)
 	}
 	var r Reminder
 	if get("/v1/reminders/2?endpoint="+url.QueryEscape(browser), token,

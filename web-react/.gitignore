@@ -1,2 +1,4 @@
 node_modules
 dist
+src/gate/gate.wasm
+src/gate/wasm_exec.js

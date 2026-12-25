@@ -23,6 +23,8 @@ var access = map[string]string{
 	"PUT /api/v1/events/{id}/info":                "134yy",
 	"PUT /api/v1/events/{id}/poster":              "134yy",
 	"POST /api/v1/events/{id}/poster-uploads":     "134yy",
+	"GET /api/v1/events/{id}/gate":                "134yy",
+	"POST /api/v1/events/{id}/check-ins":          "134yy",
 	"POST /api/v1/users":                          "yyyyy",
 	"GET /api/v1/users/me":                        "1yyyy",
 	"PATCH /api/v1/users/me":                      "1yyyy",

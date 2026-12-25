@@ -32,6 +32,7 @@ type App struct {
 	Assistant   *assistant.Service // nil = asisten dimatikan
 	Privacy     PrivacyStore
 	Payment     PaymentPage     // nil = pembayaran dimatikan
+	Gate        GateService     // nil = pintu masuk dimatikan
 	Limiter     *RateLimiter    // nil = tanpa batas laju
 	Guests      *RateLimiter    // per alamat IP, untuk tamu; nil = tanpa
 	CORSOrigins []string        // origin lain yang boleh memanggil API
@@ -79,6 +80,12 @@ func (a *App) Handler() http.Handler {
 		a.requireRole(a.apiPosterUpload, staff...))
 	mux.HandleFunc("PUT /api/v1/events/{id}/poster",
 		a.requireRole(a.apiSetPoster, staff...))
+
+	// Pintu masuk (Subbab 26.7)
+	mux.HandleFunc("GET /api/v1/events/{id}/gate",
+		a.requireRole(a.apiGate, staff...))
+	mux.HandleFunc("POST /api/v1/events/{id}/check-ins",
+		a.requireRole(a.apiCheckIns, staff...))
 
 	// Akun dan sesi
 	mux.HandleFunc("POST /api/v1/users", a.perIP(a.apiRegister))

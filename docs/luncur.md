@@ -27,6 +27,8 @@ satu tanggal. "Belum" adalah jawaban yang sah, bila ditulis akibatnya.
 
 - [ ] Memesan sampai menerima e-tiket di HP murah, dengan jaringan
       seluler, dan dengan uang sungguhan sebesar satu tiket.
+- [ ] Gladi pintu masuk dengan ponsel petugas dan mode pesawat
+      ([pintu.md](pintu.md)).
 - [ ] Alur yang sama hanya dengan keyboard, dan dengan pembaca layar
       ([aksesibilitas.md](aksesibilitas.md)).
 - [ ] Uji beban sebesar penjualan terbesar yang direncanakan

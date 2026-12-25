@@ -94,7 +94,7 @@ func TestPromises(t *testing.T) {
 		a.Guests = &RateLimiter{}
 	})
 	off := start(func(a *App) {
-		a.Posters, a.Push, a.Payment = nil, nil, nil
+		a.Posters, a.Push, a.Payment, a.Gate = nil, nil, nil, nil
 	})
 	for _, p := range promises {
 		if slices.Contains(special, p.String()) || p.path == webhook {
@@ -139,6 +139,7 @@ func TestPromises(t *testing.T) {
 var special = []string{
 	"GET /api/v1/events 400",
 	"GET /api/v1/orders 400",
+	"GET /api/v1/events/{id}/gate 403", // menurut peran: TestAccess
 	"POST /api/v1/sessions 401",
 	"POST /api/v1/sessions 429",
 	"POST /api/v1/graphql 400",

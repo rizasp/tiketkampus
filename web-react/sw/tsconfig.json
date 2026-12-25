@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": { "lib": ["es2023", "webworker"], "types": [] },
-  "include": ["."]
+  "include": [".", "../src/gate/worker.ts"]
 }

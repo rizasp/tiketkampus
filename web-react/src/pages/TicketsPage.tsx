@@ -74,7 +74,7 @@ function OrderCard({ order, takeFocus }: OrderCardProps) {
         {format.rupiah(order.total)}. <strong>{status}</strong>
       </p>
       {active && order.tickets.length > 0
-        && <TicketCodes codes={order.tickets} />}
+        && <TicketCodes codes={order.tickets} passes={order.passes} />}
       {order.deadline && (
         <>
           <p>{t.tickets.payBefore(

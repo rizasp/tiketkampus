@@ -128,6 +128,33 @@ export const en: Messages = {
     install: "On iPhone, add TiketKampus to your Home Screen first.",
     start: "Remind me", stop: "Turn off reminders",
   },
+  gate: {
+    title: "Entrance", open: "Open the entrance",
+    back: "Back to the event page", name: "Entrance name", main: "Main",
+    camera: "Camera picture", start: "Turn the camera on",
+    stop: "Turn the camera off", ready: "Point the camera at the QR code.",
+    noCamera: "The camera cannot be used. Allow it in the browser settings, "
+      + "take a photo of the code, or type the code.",
+    typed: "Code under the QR", check: "Check", photo: "Photo of the QR code",
+    tally: "Number inside",
+    inside: (n, issued) => `${n} of ${issued} have entered`,
+    waiting: (n) => `${n} not yet sent to the server.`,
+    sent: "Everything has been sent to the server.",
+    updated: (time) => `Last data ${time}.`,
+    offline: "No server. This phone still checks that tickets are genuine, "
+      + "but cannot see who entered at other entrances.",
+    saved: "This page can be opened without a network.",
+    unsaved: "This page is not saved yet. Leave it open for a moment "
+      + "while there is a network.",
+    unsure: "Not yet compared with other entrances.",
+    first: (gate, time) => `Used at ${gate}, ${time}.`,
+    verdict: {
+      welcome: "Come in", used: "Already used",
+      revoked: "Cancelled", wrong_event: "Another event",
+      forged: "Forged", unknown: "Unknown",
+      unsigned: "Ask the server", not_ticket: "Not a ticket",
+    },
+  },
   status: {
     pending: "Awaiting payment", paid: "Paid",
     cancelled: "Cancelled", expired: "Expired",

@@ -29,6 +29,26 @@ func policy(files string) string {
 	}, "; ")
 }
 
+// gatePage melonggarkan dua hal untuk halaman petugas pintu: kamera, dan
+// satu kebijakan Trusted Types untuk menyalakan pekerjanya.
+func gatePage(h http.Header) {
+	loosen(h, "trusted-types sw", "trusted-types sw gate")
+	h.Set("Permissions-Policy",
+		"camera=(self), geolocation=(), microphone=()")
+}
+
+// gateWorker mengizinkan WebAssembly. Worker memakai CSP dari berkasnya
+// sendiri, bukan dari halaman yang menyalakannya, jadi izin ini tidak
+// berlaku di halaman mana pun. eval() tetap ditolak.
+func gateWorker(h http.Header) {
+	loosen(h, "script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")
+}
+
+func loosen(h http.Header, from, to string) {
+	const name = "Content-Security-Policy"
+	h.Set(name, strings.Replace(h.Get(name), from, to, 1))
+}
+
 // docsPolicy hanya untuk /docs. Swagger UI datang dari CDN: yang
 // diizinkan adalah satu versi satu paket, bukan seluruh jsDelivr, yang
 // menyajikan paket npm milik siapa saja.

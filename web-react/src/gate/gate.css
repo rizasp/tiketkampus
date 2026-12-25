@@ -1,0 +1,20 @@
+.gate video {
+  width: 100%;
+  max-height: 45vh;
+  object-fit: cover;
+  background: black;
+  border-radius: var(--radius);
+}
+.verdict {
+  min-height: 9rem;
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 0.5rem solid var(--line);
+  border-radius: var(--radius);
+  text-align: center;
+}
+.verdict p { margin: 0.25rem 0; }
+.verdict .word { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+.verdict.good { color: white; background: #166534; border-color: #166534; }
+.verdict.bad { color: white; background: #991b1b; border-style: double;
+  border-color: white; }

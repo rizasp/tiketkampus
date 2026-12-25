@@ -35,6 +35,8 @@ type Order struct {
 	Status       string    `json:"status"`
 	CreatedAt    time.Time `json:"created_at"`
 	Tickets      []string  `json:"tickets"` // kosong sampai lunas
+	// Passes adalah kode yang sama, ditandatangani: isi QR (Bab 26).
+	Passes []string `json:"passes,omitempty"`
 	// Deadline hanya ada selama pesanan menunggu pembayaran.
 	Deadline Deadline `json:"deadline,omitzero"`
 	// Replayed: pesanan ini dibuat oleh request sebelumnya dengan

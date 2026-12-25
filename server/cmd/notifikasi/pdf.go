@@ -31,7 +31,11 @@ func render(t ticket) ([]byte, error) {
 			len(t.Codes)))
 		line("", 11, 6, "Pemesan: "+t.Name)
 
-		image, err := qr.Encode(code, qr.M)
+		content := code // petugas menanyakannya ke server
+		if i < len(t.Passes) && t.Passes[i] != "" {
+			content = t.Passes[i] // dapat diperiksa tanpa jaringan
+		}
+		image, err := qr.Encode(content, qr.M)
 		if err != nil {
 			return nil, err
 		}

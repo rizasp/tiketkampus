@@ -1,4 +1,4 @@
-// TiketKampus — langkah 20 (Bab 25): siap untuk umum.
+// TiketKampus — langkah 21 (Bab 26): pintu masuk tanpa sinyal.
 //
 //	tiketkampus           menjalankan migrasi lalu server
 //	tiketkampus worker    mengerjakan antrean: pembayaran, war tiket, dll.
@@ -12,6 +12,7 @@
 //	tiketkampus kabar     mengirim kabar acara kepada yang menyetujuinya
 //	tiketkampus laporan   kunjungan dan penjualan tujuh hari terakhir
 //	tiketkampus hapuslagi mengulang penghapusan sesudah pemulihan cadangan
+//	tiketkampus kunci     membuat kunci penanda tangan e-tiket
 //	tiketkampus inventaris
 //	                      mencetak rekam kegiatan pemrosesan
 //
@@ -22,6 +23,9 @@ package main
 import (
 	"cmp"
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -42,6 +46,7 @@ import (
 	"tiketkampus/internal/db"
 	"tiketkampus/internal/debug"
 	"tiketkampus/internal/event"
+	"tiketkampus/internal/gate"
 	"tiketkampus/internal/graph"
 	"tiketkampus/internal/jobs"
 	"tiketkampus/internal/observe"
@@ -75,6 +80,11 @@ func run() error {
 		"kabar", "laporan", "hapuslagi":
 	case "inventaris":
 		privacy.WriteInventory(os.Stdout)
+		return nil
+	case "kunci":
+		seed := make([]byte, ed25519.SeedSize)
+		rand.Read(seed)
+		fmt.Println(base64.StdEncoding.EncodeToString(seed))
 		return nil
 	case "sehat":
 		return service.Healthy(cmp.Or(os.Getenv("TIKET_ADDR"), ":8080"))
@@ -264,13 +274,20 @@ func run() error {
 	} else {
 		log.Warn("TIKET_LLM_URL kosong: asisten dimatikan")
 	}
+	if cfg.PassKey != nil {
+		app.Orders.Pass = cfg.PassKey
+		app.Gate = &gate.Service{DB: pool, Key: cfg.PassKey}
+	} else {
+		log.Warn("TIKET_PASS_KEY kosong: pintu masuk dimatikan")
+	}
 	if cfg.PaymentURL != "" {
 		app.Payment = partner.NewPayments(cfg.PaymentURL, cfg.PaymentToken)
 	} else {
 		log.Warn("TIKET_PAYMENT_SERVICE kosong: pembayaran dimatikan")
 	}
 	if cfg.PartnerAddr != "" { // pintu untuk layanan notifikasi
-		h := partner.Handler(pool, cfg.PartnerToken, cfg.BaseURL, log)
+		h := partner.Handler(pool, cfg.PartnerToken, cfg.BaseURL,
+			cfg.PassKey, log)
 		err := service.Listen(ctx, cfg.PartnerAddr, h, log)
 		if err != nil {
 			return err

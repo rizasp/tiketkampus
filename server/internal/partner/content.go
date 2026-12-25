@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"tiketkampus/internal/pass"
 	"tiketkampus/internal/service"
 )
 
@@ -19,8 +20,8 @@ import (
 // dikirim hanya yang dicetak di surat itu, bukan baris tabelnya. 404
 // berarti suratnya tidak perlu dikirim lagi.
 func Handler(db *pgxpool.Pool, token, baseURL string,
-	log *slog.Logger) http.Handler {
-	c := content{db, baseURL}
+	key *pass.Signer, log *slog.Logger) http.Handler {
+	c := content{db, baseURL, key}
 	mux := http.NewServeMux()
 	mux.Handle("GET /v1/etickets/{order}", answer(log, c.eticket))
 	mux.Handle("GET /v1/reminders/{event}", answer(log, c.reminder))
@@ -31,6 +32,7 @@ func Handler(db *pgxpool.Pool, token, baseURL string,
 type content struct {
 	db      *pgxpool.Pool
 	baseURL string
+	key     *pass.Signer // nil = e-tiket tanpa tanda tangan
 }
 
 // answer mengubah hasil get menjadi JSON, 404, atau 500.
@@ -64,6 +66,7 @@ type Eticket struct {
 	Name     string    `json:"name"`
 	Email    string    `json:"email"`
 	Codes    []string  `json:"codes"`
+	Passes   []string  `json:"passes,omitempty"` // isi QR (Bab 26)
 	URL      string    `json:"url"`
 }
 
@@ -74,17 +77,21 @@ func (c content) eticket(r *http.Request) (Eticket, error) {
 	if err != nil {
 		return t, err
 	}
+	var eventID, typeID int
 	err = c.db.QueryRow(r.Context(), `SELECT o.id, e.title, e.venue,
 		e.starts_at, tt.name, u.name, u.email,
 		(SELECT array_agg(t.code ORDER BY t.id) FROM tickets t
-			WHERE t.order_id = o.id)
+			WHERE t.order_id = o.id), e.id, tt.id
 		FROM orders o
 		JOIN ticket_types tt ON tt.id = o.ticket_type_id
 		JOIN events e ON e.id = tt.event_id
 		JOIN users u ON u.id = o.user_id
 		WHERE o.id = $1 AND o.status = 'paid'`, id).
 		Scan(&t.OrderID, &t.Event, &t.Venue, &t.StartsAt, &t.Type, &t.Name,
-			&t.Email, &t.Codes)
+			&t.Email, &t.Codes, &eventID, &typeID)
+	if err == nil && c.key != nil {
+		t.Passes = c.key.SignAll(eventID, typeID, t.Codes)
+	}
 	return t, err
 }
 
